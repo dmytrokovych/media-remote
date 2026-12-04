@@ -1,0 +1,42 @@
+name: Release
+
+# Push a tag like v1.2.0 (matching backend/media_remote/__init__.py and a CHANGELOG.md section)
+# to test, build and publish the Windows package to GitHub Releases.
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: web
+          path: backend/media_remote/static
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Build package
+        run: python scripts/build_release.py --tag "$GITHUB_REF_NAME"
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            dist/MediaRemote-*-windows.zip dist/MediaRemote-windows.zip dist/SHA256SUMS.txt \
+            --title "Media Remote ${GITHUB_REF_NAME#v}" \
+            --notes-file dist/release-notes.md \
+            --verify-tag --latest

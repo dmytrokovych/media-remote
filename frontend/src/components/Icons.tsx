@@ -1,0 +1,131 @@
+import type { ReactNode, SVGProps } from 'react'
+
+type IconProps = SVGProps<SVGSVGElement> & { size?: number }
+
+function Icon({ size = 24, children, ...rest }: IconProps & { children: ReactNode }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      {...rest}
+    >
+      {children}
+    </svg>
+  )
+}
+
+const make = (children: ReactNode) => (props: IconProps) => <Icon {...props}>{children}</Icon>
+
+export const PlayPauseIcon = make(
+  <>
+    <path d="M3.5 5.5v13l9-6.5z" fill="currentColor" stroke="none" />
+    <path d="M16 6v12M20.5 6v12" strokeWidth={2.6} />
+  </>,
+)
+export const RewindIcon = make(
+  <>
+    <path d="M11 6.5 4 12l7 5.5z" fill="currentColor" />
+    <path d="M20 6.5 13 12l7 5.5z" fill="currentColor" />
+  </>,
+)
+export const ForwardIcon = make(
+  <>
+    <path d="M4 6.5 11 12l-7 5.5z" fill="currentColor" />
+    <path d="M13 6.5 20 12l-7 5.5z" fill="currentColor" />
+  </>,
+)
+export const PrevIcon = make(
+  <>
+    <path d="M18 6.5 9.5 12l8.5 5.5z" fill="currentColor" />
+    <path d="M6 6v12" />
+  </>,
+)
+export const NextIcon = make(
+  <>
+    <path d="M6 6.5 14.5 12 6 17.5z" fill="currentColor" />
+    <path d="M18 6v12" />
+  </>,
+)
+export const FullscreenIcon = make(<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />)
+export const VolumeIcon = make(
+  <>
+    <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" />
+    <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" />
+  </>,
+)
+export const MuteIcon = make(
+  <>
+    <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" />
+    <path d="m16 9.5 5 5M21 9.5l-5 5" />
+  </>,
+)
+export const BackIcon = make(<path d="M15 5l-7 7 7 7" />)
+export const ForwardNavIcon = make(<path d="M9 5l7 7-7 7" />)
+export const ReloadIcon = make(
+  <>
+    <path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3" />
+    <path d="M19.5 4.5v4h-4" />
+  </>,
+)
+export const CloseIcon = make(<path d="M6 6l12 12M18 6 6 18" />)
+export const RemoteIcon = make(
+  <>
+    <rect x="7" y="2.5" width="10" height="19" rx="5" />
+    <circle cx="12" cy="8.5" r="2" />
+    <path d="M12 14.5v.01M12 17.5v.01" />
+  </>,
+)
+export const TouchpadIcon = make(
+  <>
+    <rect x="3" y="4" width="18" height="16" rx="3" />
+    <path d="M3 15h18M12 15v5" />
+  </>,
+)
+export const GlobeIcon = make(
+  <>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M3 12h18M12 3c2.5 2.6 3.7 5.6 3.7 9s-1.2 6.4-3.7 9c-2.5-2.6-3.7-5.6-3.7-9S9.5 5.6 12 3z" />
+  </>,
+)
+export const SettingsIcon = make(
+  <>
+    <path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
+    <circle cx="16" cy="7" r="2" />
+    <circle cx="10" cy="17" r="2" />
+  </>,
+)
+export const KeyboardIcon = make(
+  <>
+    <rect x="2.5" y="6" width="19" height="12" rx="2.5" />
+    <path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14h8" />
+  </>,
+)
+export const PasteIcon = make(
+  <>
+    <rect x="6" y="4.5" width="12" height="16" rx="2" />
+    <path d="M9 4.5V3.5h6v1M9.5 11h5M9.5 15h5" />
+  </>,
+)
+export const ArrowRightIcon = make(<path d="M5 12h14M13 6l6 6-6 6" />)
+export const EnterIcon = make(<path d="M19 6v5a3 3 0 0 1-3 3H6M10 10l-4 4 4 4" />)
+export const BackspaceIcon = make(
+  <>
+    <path d="M8.5 5H20a1.5 1.5 0 0 1 1.5 1.5v11A1.5 1.5 0 0 1 20 19H8.5L2.5 12z" />
+    <path d="m11.5 9.5 5 5M16.5 9.5l-5 5" />
+  </>,
+)
+export const ArrowIcon = make(<path d="M12 19V5M6 11l6-6 6 6" />)
+export const LinkIcon = make(
+  <>
+    <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
+    <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+  </>,
+)
+export const PlayTileIcon = make(<path d="M9 7.5v9l7.5-4.5z" fill="currentColor" stroke="none" />)

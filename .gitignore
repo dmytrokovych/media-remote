@@ -1,0 +1,10 @@
+.venv/
+node_modules/
+dist/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+frontend/node_modules/
+# Built by `npm run build` (and in CI); release ZIPs include it.
+backend/media_remote/static/
