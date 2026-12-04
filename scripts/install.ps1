@@ -1,5 +1,6 @@
-# Media Remote installer: finds (or installs) Python 3.11+, creates .venv, installs dependencies.
+﻿# Media Remote installer: finds (or installs) Python 3.11+, creates .venv, installs dependencies.
 # Runs per-user; no administrator rights required.
+# Saved as UTF-8 with BOM so that Windows PowerShell 5.1 reads the Ukrainian text correctly.
 param([switch]$NoPrompt)
 
 $ErrorActionPreference = 'Stop'
@@ -36,55 +37,62 @@ function Find-Python {
 }
 
 Write-Host ''
-Write-Host 'Media Remote setup' -ForegroundColor White
+Write-Host 'Встановлення Media Remote' -ForegroundColor White
 Write-Host ''
 
 if (-not (Test-Path $VenvPython)) {
-    Write-Step 'Looking for Python 3.11 or newer'
+    Write-Step 'Пошук Python 3.11 або новішого'
     $python = Find-Python
     if (-not $python) {
         if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
-            Write-Host 'Python 3.11+ was not found. Install it from https://www.python.org/downloads/ and run this again.' -ForegroundColor Red
+            Write-Host 'Python 3.11+ не знайдено. Встановіть його з https://www.python.org/downloads/ і запустіть install.bat ще раз.' -ForegroundColor Red
             exit 1
         }
-        Write-Step 'Installing Python 3.12 for the current user with winget'
+        Write-Step 'Встановлення Python 3.12 для поточного користувача (winget)'
         winget install --exact --id Python.Python.3.12 --scope user --silent --accept-package-agreements --accept-source-agreements
         $python = Find-Python
         if (-not $python) {
-            Write-Host 'Python was installed but not found yet. Close this window and run install.bat again.' -ForegroundColor Yellow
+            Write-Host 'Python встановлено, але він ще недоступний. Закрийте це вікно і запустіть install.bat ще раз.' -ForegroundColor Yellow
             exit 1
         }
     }
     $exe = $python[0]
     $pyArgs = @($python | Select-Object -Skip 1)
-    Write-Step "Creating virtual environment with $($python -join ' ')"
+    Write-Step "Створення віртуального середовища ($($python -join ' '))"
     & $exe @pyArgs -m venv $Venv
-    if ($LASTEXITCODE -ne 0) { throw 'Could not create the virtual environment.' }
+    if ($LASTEXITCODE -ne 0) { throw 'Не вдалося створити віртуальне середовище.' }
 }
 
-Write-Step 'Installing dependencies'
+Write-Step 'Встановлення залежностей'
 & $VenvPython -m pip install --disable-pip-version-check --quiet --upgrade pip
 & $VenvPython -m pip install --disable-pip-version-check --quiet -r (Join-Path $Root 'backend\requirements.txt')
-if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed. Check your internet connection and try again.' }
+if ($LASTEXITCODE -ne 0) { throw 'Не вдалося встановити залежності. Перевірте підключення до інтернету і спробуйте ще раз.' }
 
 # Make "python -m media_remote" work from anywhere inside the venv (used by autostart).
 $sitePackages = & $VenvPython -c "import sysconfig; print(sysconfig.get_paths()['purelib'])"
 Set-Content -Path (Join-Path $sitePackages 'media_remote.pth') -Value (Join-Path $Root 'backend') -Encoding Ascii
 
 if (-not (Test-Path (Join-Path $Root 'backend\media_remote\static\index.html'))) {
-    Write-Host 'The web interface is not built. Run "npm install" and "npm run build" in the frontend folder.' -ForegroundColor Yellow
+    Write-Host 'Інтерфейс пульта не зібрано. Виконайте "npm install" і "npm run build" у теці frontend.' -ForegroundColor Yellow
 }
 
 & $VenvPython -c "import media_remote.app"
-if ($LASTEXITCODE -ne 0) { throw 'Installation check failed.' }
-Write-Step 'Installed successfully'
+if ($LASTEXITCODE -ne 0) { throw 'Перевірка встановлення не пройшла.' }
+Write-Step 'Встановлено успішно'
 
 if (-not $NoPrompt) {
-    $answer = Read-Host 'Start Media Remote automatically when you sign in to Windows? [y/N]'
-    if ($answer -match '^[yY]') { & $VenvPython -m media_remote --enable-autostart }
+    $answer = Read-Host 'Запускати пульт і домашній екран автоматично після входу у Windows? [Т/н]'
+    if ($answer -notmatch '^\s*[nNнН]') { & $VenvPython -m media_remote --enable-autostart }
 }
 
 Write-Host ''
-Write-Host 'Run start.bat to launch Media Remote.' -ForegroundColor Green
-Write-Host 'On first launch Windows Firewall may ask for access: allow it on PRIVATE networks only.'
+Write-Host 'Запустіть start.bat, щоб увімкнути пульт.' -ForegroundColor Green
+Write-Host 'Під час першого запуску Брандмауер Windows може запитати дозвіл: дозвольте доступ лише в ПРИВАТНИХ мережах.'
+$homeUrl = & $VenvPython -c "from media_remote.dashboard import page_url; print(page_url())"
+if ($LASTEXITCODE -eq 0 -and $homeUrl) {
+    Write-Host ''
+    Write-Host 'Щоб домашній екран відкривався і тоді, коли ви самі запускаєте Chrome (один раз):'
+    Write-Host '  Chrome -> Налаштування -> Під час запуску -> Відкривати певну сторінку або набір сторінок -> Додати нову сторінку:'
+    Write-Host "  $homeUrl" -ForegroundColor Cyan
+}
 Write-Host ''

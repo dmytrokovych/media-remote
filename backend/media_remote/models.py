@@ -11,6 +11,7 @@ from .controllers.keys import is_valid_key
 MediaAction = Literal["play_pause", "next", "previous", "stop", "seek_forward", "seek_backward", "fullscreen"]
 BrowserAction = Literal["back", "forward", "refresh", "close_tab", "fullscreen"]
 Shortcut = Literal["youtube", "netflix"]
+DashboardPage = Literal["home", "music", "ambience"]
 Button = Literal["left", "right", "middle"]
 Modifier = Literal["ctrl", "shift", "alt"]
 
@@ -27,6 +28,11 @@ class PairRequest(_Model):
 
 class UpdateInstallRequest(_Model):
     version: str = Field(pattern=r"^\d{1,4}\.\d{1,4}\.\d{1,4}$")
+
+
+class HomeRequest(_Model):
+    # Only the dashboard's own fixed pages can be opened; never an arbitrary path.
+    page: DashboardPage = "home"
 
 
 class MediaRequest(_Model):

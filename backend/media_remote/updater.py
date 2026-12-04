@@ -42,6 +42,10 @@ MAX_UNPACKED_BYTES = 150 * 1024 * 1024
 MAX_FILES = 3000
 MAX_NOTES = 4000
 CHECK_INTERVAL = 6 * 3600
+RETRY_INTERVAL = 30 * 60  # after a failed check or download
+AUTO_IDLE_SECONDS = 15 * 60  # install automatically only when the remote was not used for this long
+AUTO_WAIT_INTERVAL = 10 * 60  # re-check for idleness while an automatic install waits
+MAX_AUTO_ATTEMPTS = 3  # per version; after that only a manual install from the phone is offered
 MANUAL_CHECK_MIN_INTERVAL = 10
 REQUIRED_FILES = (
     "backend/requirements.txt",
@@ -87,20 +91,20 @@ def parse_release(data: dict) -> Release:
     """Validates GitHub release JSON and extracts the Windows asset. Raises UpdateError."""
     tag = data.get("tag_name")
     if not isinstance(tag, str) or not TAG_RE.match(tag):
-        raise UpdateError("The latest release has an unexpected version tag")
+        raise UpdateError("Остання версія має неочікуваний номер")
     if data.get("draft") or data.get("prerelease"):
-        raise UpdateError("The latest release is not a stable release")
+        raise UpdateError("Остання версія не є стабільною")
     version = tag[1:]
     assets = {a.get("name"): a for a in data.get("assets") or [] if isinstance(a, dict)}
     asset = assets.get(asset_name(version))
     if not asset:
-        raise UpdateError("The latest release has no Windows package")
+        raise UpdateError("В останній версії немає пакета для Windows")
     url = asset.get("browser_download_url")
     if url != _canonical_url(tag, asset_name(version)):
-        raise UpdateError("The release package is not hosted by the official repository")
+        raise UpdateError("Пакет оновлення розміщено не в офіційному репозиторії")
     size = asset.get("size")
     if not isinstance(size, int) or not 0 < size <= MAX_ZIP_BYTES:
-        raise UpdateError("The release package has an invalid size")
+        raise UpdateError("Пакет оновлення має некоректний розмір")
     sha256 = None
     digest = asset.get("digest")
     if isinstance(digest, str) and re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
@@ -110,7 +114,7 @@ def parse_release(data: dict) -> Release:
     if sums and sums.get("browser_download_url") == _canonical_url(tag, SUMS_NAME):
         sums_url = sums["browser_download_url"]
     if not sha256 and not sums_url:
-        raise UpdateError("The release has no checksum to verify the package")
+        raise UpdateError("Для пакета оновлення немає контрольної суми")
     notes = data.get("body") if isinstance(data.get("body"), str) else ""
     published = data.get("published_at") if isinstance(data.get("published_at"), str) else None
     return Release(version, tag, notes[:MAX_NOTES], published, url, size, sha256, sums_url)
@@ -139,7 +143,7 @@ _opener = urllib.request.build_opener(_HttpsOnlyRedirect())
 
 def http_open(url: str, headers: dict[str, str] | None = None, timeout: float = 20.0):
     if not url.startswith("https://"):
-        raise UpdateError("Refusing a non-HTTPS URL")
+        raise UpdateError("Дозволено лише HTTPS-адреси")
     req = urllib.request.Request(url, headers={"User-Agent": f"MediaRemote/{__version__}", **(headers or {})})
     return _opener.open(req, timeout=timeout)
 
@@ -147,11 +151,11 @@ def http_open(url: str, headers: dict[str, str] | None = None, timeout: float = 
 def _network_error(exc: Exception) -> UpdateError:
     if isinstance(exc, urllib.error.HTTPError):
         if exc.code in (403, 429):
-            return UpdateError("GitHub rate limit reached. Try again later.")
+            return UpdateError("GitHub тимчасово обмежив запити. Спробуйте пізніше.")
         if exc.code == 404:
-            return UpdateError("No published release was found")
-        return UpdateError(f"GitHub returned HTTP {exc.code}")
-    return UpdateError("Cannot reach GitHub. Check the PC's internet connection.")
+            return UpdateError("Опублікованих версій не знайдено")
+        return UpdateError(f"GitHub повернув помилку HTTP {exc.code}")
+    return UpdateError("Немає зв’язку з GitHub. Перевірте інтернет на комп’ютері.")
 
 
 def fetch_latest(opener=http_open) -> Release:
@@ -163,7 +167,7 @@ def fetch_latest(opener=http_open) -> Release:
     except (urllib.error.URLError, OSError, TimeoutError) as exc:
         raise _network_error(exc) from exc
     except ValueError as exc:
-        raise UpdateError("GitHub returned invalid release data") from exc
+        raise UpdateError("GitHub повернув некоректні дані про версію") from exc
     return parse_release(data)
 
 
@@ -185,10 +189,10 @@ def download(
         except (urllib.error.URLError, OSError, TimeoutError) as exc:
             raise _network_error(exc) from exc
         if expected and from_sums and from_sums != expected:
-            raise UpdateError("Release checksums disagree; the update was rejected")
+            raise UpdateError("Контрольні суми не збігаються, оновлення відхилено")
         expected = expected or from_sums
     if not expected:
-        raise UpdateError("The release has no checksum for the Windows package")
+        raise UpdateError("Для пакета Windows немає контрольної суми")
 
     final = dest_dir / asset_name(release.version)
     part = final.with_suffix(".zip.part")
@@ -207,7 +211,7 @@ def download(
                     while chunk := resp.read(256 * 1024):
                         done += len(chunk)
                         if done > release.size:
-                            raise UpdateError("The download is larger than announced")
+                            raise UpdateError("Завантажений файл більший, ніж заявлено")
                         out.write(chunk)
                         progress(done, release.size)
         except UpdateError:
@@ -215,7 +219,7 @@ def download(
             raise
         except (urllib.error.URLError, OSError, TimeoutError) as exc:
             # Keep the partial file: the next attempt resumes it.
-            raise UpdateError("The download was interrupted. Try again to resume.") from exc
+            raise UpdateError("Завантаження перервалося. Спробуйте ще раз, щоб продовжити.") from exc
 
     digest = hashlib.sha256()
     with open(part, "rb") as f:
@@ -223,7 +227,7 @@ def download(
             digest.update(chunk)
     if part.stat().st_size != release.size or digest.hexdigest() != expected:
         part.unlink(missing_ok=True)
-        raise UpdateError("The download failed verification and was discarded. Try again.")
+        raise UpdateError("Завантажений файл не пройшов перевірку і був видалений. Спробуйте ще раз.")
     os.replace(part, final)
     return final
 
@@ -240,13 +244,13 @@ def safe_extract(zip_path: Path, dest: Path, expected_version: str) -> Path:
     try:
         zf = zipfile.ZipFile(zip_path)
     except zipfile.BadZipFile as exc:
-        raise UpdateError("The update package is not a valid ZIP file") from exc
+        raise UpdateError("Пакет оновлення пошкоджений") from exc
     with zf:
         infos = zf.infolist()
         if len(infos) > MAX_FILES:
-            raise UpdateError("The update package contains too many files")
+            raise UpdateError("Пакет оновлення містить забагато файлів")
         if sum(i.file_size for i in infos) > MAX_UNPACKED_BYTES:
-            raise UpdateError("The update package is too large")
+            raise UpdateError("Пакет оновлення завеликий")
         written = 0
         for info in infos:
             name = info.filename
@@ -258,10 +262,10 @@ def safe_extract(zip_path: Path, dest: Path, expected_version: str) -> Path:
                 or any(p in ("..", ".") for p in parts)
                 or stat.S_ISLNK(info.external_attr >> 16)
             ):
-                raise UpdateError(f"Unsafe path in update package: {name[:80]}")
+                raise UpdateError(f"Небезпечний шлях у пакеті оновлення: {name[:80]}")
             target = (root / name).resolve()
             if not target.is_relative_to(root):
-                raise UpdateError(f"Unsafe path in update package: {name[:80]}")
+                raise UpdateError(f"Небезпечний шлях у пакеті оновлення: {name[:80]}")
             if info.is_dir():
                 target.mkdir(parents=True, exist_ok=True)
                 continue
@@ -270,16 +274,16 @@ def safe_extract(zip_path: Path, dest: Path, expected_version: str) -> Path:
                 while chunk := src.read(1024 * 1024):
                     written += len(chunk)
                     if written > MAX_UNPACKED_BYTES:
-                        raise UpdateError("The update package is too large")
+                        raise UpdateError("Пакет оновлення завеликий")
                     out.write(chunk)
     top = root / ZIP_TOP
     for rel in REQUIRED_FILES:
         if not (top / rel).is_file():
-            raise UpdateError(f"The update package is incomplete ({rel} missing)")
+            raise UpdateError(f"Пакет оновлення неповний (бракує {rel})")
     init = (top / "backend/media_remote/__init__.py").read_text(encoding="utf-8")
     m = re.search(r'__version__ = "([^"]+)"', init)
     if not m or m[1] != expected_version:
-        raise UpdateError("The update package does not contain the announced version")
+        raise UpdateError("Пакет оновлення містить іншу версію")
     return top
 
 
@@ -301,15 +305,15 @@ def detect_layout() -> tuple[Layout | None, str | None]:
     """Updates are only applied to a standard install created by install.bat."""
     root = Path(__file__).resolve().parent.parent.parent
     if (root / ".git").exists():
-        return None, "This is a source checkout. Update it with git pull."
+        return None, "Це копія вихідного коду. Оновлюйте її через git pull."
     if sys.platform != "win32":
-        return None, "Automatic updates are available on Windows installations."
+        return None, "Автоматичні оновлення доступні лише у Windows."
     venv = root / ".venv"
     if Path(sys.prefix).resolve() != venv.resolve():
-        return None, "Not running from the installed .venv. Run install.bat once."
+        return None, "Пульт запущено не зі встановленого середовища .venv. Запустіть install.bat."
     scripts = venv / "Scripts"
     if not os.access(root, os.W_OK):
-        return None, f"The install folder is not writable: {root}"
+        return None, f"Немає дозволу на запис у теку встановлення: {root}"
     pythonw = scripts / "pythonw.exe"
     return Layout(root, scripts / "python.exe", pythonw if pythonw.exists() else scripts / "python.exe"), None
 
@@ -349,6 +353,12 @@ class UpdateManager:
     spawner: Callable[..., object] = spawn_detached
     on_change: Callable[[], None] = lambda: None
     auto_check: bool = True
+    # Automatic installation (approved by the owner for stable releases). Versions that failed to
+    # install or were rolled back are not installed automatically again.
+    state_path: Path | None = None
+    auto_install: bool = False
+    last_activity: Callable[[], float] = lambda: 0.0  # time.monotonic() of the last phone command
+    clock: Callable[[], float] = time.monotonic
 
     def __post_init__(self) -> None:
         self.state = "idle"
@@ -359,8 +369,10 @@ class UpdateManager:
         self.last_result: dict | None = None
         self._last_check = 0.0
         self._lock = threading.Lock()
+        self._started = self.clock()
         if self.layout is None and self.blocked_reason is None:
-            self.blocked_reason = "Updates are not available in this mode."
+            self.blocked_reason = "У цьому режимі оновлення недоступні."
+        self._auto = self._load_state()
         self._read_last_result()
 
     # -- state ---------------------------------------------------------------
@@ -387,7 +399,70 @@ class UpdateManager:
             "can_install": available and self.layout is not None and self.state not in ("downloading", "installing"),
             "blocked_reason": self.blocked_reason,
             "last_result": self.last_result,
+            "auto": self.auto_install and self.layout is not None,
         }
+
+    # -- automatic installation ---------------------------------------------------------
+    def _load_state(self) -> dict:
+        data: dict = {}
+        if self.state_path and self.state_path.exists():
+            try:
+                data = json.loads(self.state_path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                data = {}
+        skipped = data.get("skipped") if isinstance(data, dict) else None
+        attempts = data.get("attempts") if isinstance(data, dict) else None
+        return {
+            "skipped": [v for v in skipped or [] if isinstance(v, str)],
+            "attempts": {k: v for k, v in (attempts or {}).items() if isinstance(v, int)},
+        }
+
+    def _save_state(self) -> None:
+        if not self.state_path:
+            return
+        try:
+            self.state_path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.state_path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(self._auto), encoding="utf-8")
+            os.replace(tmp, self.state_path)
+        except OSError:
+            log.exception("Saving the update state failed")
+
+    def _skip(self, version: str) -> None:
+        if version not in self._auto["skipped"]:
+            self._auto["skipped"] = [*self._auto["skipped"], version][-20:]
+            self._save_state()
+
+    def idle_seconds(self) -> float:
+        last = self.last_activity() or self._started
+        return max(0.0, self.clock() - last)
+
+    def auto_install_version(self) -> str | None:
+        """The version to install automatically now, or None (disabled, nothing new, skipped, or busy)."""
+        if not self.auto_install or self.layout is None or self.release is None:
+            return None
+        if self.state not in ("available", "error"):
+            return None
+        version = self.release.version
+        if parse_version(version) <= parse_version(self.current) or version in self._auto["skipped"]:
+            return None
+        if self._auto["attempts"].get(version, 0) >= MAX_AUTO_ATTEMPTS:
+            return None
+        if self.idle_seconds() < AUTO_IDLE_SECONDS:
+            log.info("Update %s waits until the remote has been idle for a while", version)
+            return None
+        self._auto["attempts"][version] = self._auto["attempts"].get(version, 0) + 1
+        self._save_state()
+        return version
+
+    def next_check_delay(self) -> float:
+        if self.state == "error":
+            return RETRY_INTERVAL
+        if self.auto_install and self.layout is not None and self.snapshot()["available"]:
+            version = self.release.version if self.release else ""
+            if version not in self._auto["skipped"] and self._auto["attempts"].get(version, 0) < MAX_AUTO_ATTEMPTS:
+                return AUTO_WAIT_INTERVAL
+        return CHECK_INTERVAL
 
     def _read_last_result(self) -> None:
         if not self.result_path or not self.result_path.exists():
@@ -398,6 +473,9 @@ class UpdateManager:
         except (OSError, ValueError):
             self.last_result = None
         self.result_path.unlink(missing_ok=True)
+        result = self.last_result if isinstance(self.last_result, dict) else {}
+        if result.get("status") in ("rolled_back", "failed") and isinstance(result.get("to"), str):
+            self._skip(result["to"])  # do not retry a version that failed to start automatically
 
     # -- check ------------------------------------------------------------------
     def check(self, manual: bool = False) -> dict:
@@ -426,16 +504,16 @@ class UpdateManager:
     def validate_install(self, version: str) -> None:
         snap = self.snapshot()
         if self.layout is None:
-            raise UpdateError(self.blocked_reason or "Updates are not available")
+            raise UpdateError(self.blocked_reason or "Оновлення недоступні")
         if not snap["available"] or self.release is None or self.release.version != version:
-            raise UpdateError("This version is not the available update. Check again.")
+            raise UpdateError("Ця версія не є доступним оновленням. Перевірте ще раз.")
         if self.state in ("downloading", "installing", "checking"):
-            raise UpdateError("An update operation is already running")
+            raise UpdateError("Оновлення вже виконується")
 
     def install(self, version: str) -> bool:
         """Downloads, verifies, extracts and hands over to the helper. Returns True if the app must exit."""
         if not self._lock.acquire(blocking=False):
-            raise UpdateError("An update operation is already running")
+            raise UpdateError("Оновлення вже виконується")
         try:
             self.validate_install(version)
             assert self.layout is not None and self.release is not None
@@ -480,7 +558,7 @@ class UpdateManager:
                 raise
             except Exception as exc:
                 log.exception("Update failed")
-                self._set(state="error", error="The update could not be prepared", progress=None)
-                raise UpdateError("The update could not be prepared") from exc
+                self._set(state="error", error="Не вдалося підготувати оновлення", progress=None)
+                raise UpdateError("Не вдалося підготувати оновлення") from exc
         finally:
             self._lock.release()

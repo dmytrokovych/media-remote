@@ -11,6 +11,7 @@ import logging
 import os
 import time
 from collections.abc import Callable
+from pathlib import Path
 
 from .base import Controller, MediaKey, MouseButton, VolumeState
 from .keys import EXTENDED_VKS, MEDIA_KEYS, MODIFIER_KEYS, NAMED_KEYS, key_to_vk
@@ -273,3 +274,8 @@ class WindowsController(Controller):
         # The URL has been validated as http(s); ShellExecute hands it to the default browser.
         self._user32.AllowSetForegroundWindow(ctypes.c_uint(0xFFFFFFFF))  # ASFW_ANY
         os.startfile(url)  # type: ignore[attr-defined]
+
+    def open_dashboard(self, page: Path) -> None:
+        from ..browser import open_local_page
+
+        open_local_page(page)

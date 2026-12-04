@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Literal
 
 MediaKey = Literal["play_pause", "next", "previous", "stop"]
@@ -68,3 +69,7 @@ class Controller(ABC):
 
     @abstractmethod
     def open_url(self, url: str) -> None: ...
+
+    @abstractmethod
+    def open_dashboard(self, page: Path) -> None:
+        """Shows one of the local dashboard's fixed pages in the browser."""

@@ -1,29 +1,83 @@
 name: Release
 
-# Publishes the Windows package to GitHub Releases after all checks pass. Two ways to start it:
-# - GitHub web UI: Actions -> Release -> Run workflow (branch main). Tags the commit as v<__version__>.
+# Publishes the Windows package to GitHub Releases after all checks pass.
+#
+# Version-bump policy: a release is made for every new version. To release, bump __version__ in
+# backend/media_remote/__init__.py and add a matching "## X.Y.Z" section to CHANGELOG.md in the same
+# push to main. Pushes that do not change the version (tag vX.Y.Z already exists) release nothing.
+#
+# Ways to start it:
+# - Automatically: push to main with a new version (see above).
+# - GitHub web UI (fallback): Actions -> Release -> Run workflow (branch main).
 # - Push a tag like v1.2.0 that matches backend/media_remote/__init__.py.
-# Either way, bump __version__ and add a CHANGELOG.md section first.
+# Only the built-in GITHUB_TOKEN is used.
 on:
   push:
+    branches: [main]
     tags: ["v*.*.*"]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
+# One release run at a time; a later run waits instead of cancelling a publish in progress.
 concurrency:
-  group: release-${{ github.ref }}
+  group: release
   cancel-in-progress: false
 
 jobs:
-  test:
+  plan:
     if: github.ref_type == 'tag' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.plan.outputs.release }}
+      tag: ${{ steps.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: plan
+        name: Decide whether this run releases
+        run: |
+          VERSION="$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' backend/media_remote/__init__.py)"
+          TAG="v$VERSION"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "$TAG" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match the app version $VERSION"
+            exit 1
+          fi
+          if ! grep -qx "## $VERSION" CHANGELOG.md; then
+            if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF_TYPE" = branch ]; then
+              echo "No CHANGELOG.md section for $VERSION: nothing to release."
+              echo "release=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "::error::CHANGELOG.md has no section for $VERSION"
+            exit 1
+          fi
+          if [ "$GITHUB_REF_TYPE" != tag ] && git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null; then
+            if [ "$GITHUB_EVENT_NAME" = push ]; then
+              echo "$TAG is already released: nothing to do. Bump __version__ to release."
+              echo "release=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "::error::$TAG is already released. Bump __version__ in backend/media_remote/__init__.py first."
+            exit 1
+          fi
+          echo "Releasing $TAG"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "release=true" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: plan
+    if: needs.plan.outputs.release == 'true'
     uses: ./.github/workflows/ci.yml
 
   publish:
-    needs: test
+    needs: [plan, test]
+    if: needs.plan.outputs.release == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ needs.plan.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -33,24 +87,16 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Choose tag
-        run: |
-          if [ "$GITHUB_REF_TYPE" = tag ]; then
-            TAG="$GITHUB_REF_NAME"
-          else
-            TAG="v$(PYTHONPATH=backend python -c 'import media_remote; print(media_remote.__version__)')"
-            if git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null; then
-              echo "::error::$TAG is already released. Bump __version__ in backend/media_remote/__init__.py first."
-              exit 1
-            fi
-          fi
-          echo "TAG=$TAG" >> "$GITHUB_ENV"
       - name: Build package
         run: python scripts/build_release.py --tag "$TAG"
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "$TAG was released meanwhile: nothing to do."
+            exit 0
+          fi
           gh release create "$TAG" \
             dist/MediaRemote-*-windows.zip dist/MediaRemote-windows.zip dist/SHA256SUMS.txt \
             --target "$GITHUB_SHA" \

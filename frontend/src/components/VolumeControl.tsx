@@ -74,7 +74,7 @@ export function VolumeControl() {
 
   return (
     <div className="volume-row">
-      <Btn label={snap.muted ? 'Unmute' : 'Mute'} className={`square ${snap.muted ? 'is-muted' : ''}`} onPress={toggleMute}>
+      <Btn label={snap.muted ? 'Увімкнути звук' : 'Вимкнути звук'} className={`square ${snap.muted ? 'is-muted' : ''}`} onPress={toggleMute}>
         {snap.muted ? <MuteIcon /> : <VolumeIcon />}
       </Btn>
       {snap.volumeSupported ? (
@@ -82,7 +82,7 @@ export function VolumeControl() {
           className={`volume-slider ${dragValue !== null ? 'dragging' : ''} ${muted ? 'muted' : ''}`}
           role="slider"
           tabIndex={0}
-          aria-label="Volume"
+          aria-label="Гучність"
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={value}
@@ -94,17 +94,17 @@ export function VolumeControl() {
         >
           <div className="volume-fill" style={{ transform: `scaleX(${value / 100})` }} />
           <div className="volume-label">
-            <span>{muted ? 'Muted' : 'Volume'}</span>
+            <span>{muted ? 'Звук вимкнено' : 'Гучність'}</span>
             <span className="volume-value">{value}</span>
           </div>
         </div>
       ) : (
         <div className="volume-steps">
-          <Btn label="Volume down" className="pill" repeat onPress={() => step(-4)}>
+          <Btn label="Тихіше" className="pill" repeat onPress={() => step(-4)}>
             −
           </Btn>
-          <span className="muted-text">Volume</span>
-          <Btn label="Volume up" className="pill" repeat onPress={() => step(4)}>
+          <span className="muted-text">Гучність</span>
+          <Btn label="Голосніше" className="pill" repeat onPress={() => step(4)}>
             +
           </Btn>
         </div>

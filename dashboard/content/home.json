@@ -1,0 +1,39 @@
+{
+  "_comment": "Домашній екран. Порядок у списку = порядок на екрані. image — шлях у dashboard/images.",
+  "services": [
+    { "id": "youtube", "name": "YouTube", "url": "https://www.youtube.com/", "logo": "logos/youtube.svg", "theme": "youtube" },
+    { "id": "netflix", "name": "Netflix", "url": "https://www.netflix.com/browse", "logo": "logos/netflix.svg", "theme": "netflix" },
+    { "id": "hbomax", "name": "HBO Max", "url": "https://play.hbomax.com/", "logo": "logos/hbomax.svg", "theme": "hbomax" },
+    { "id": "kyivstar", "name": "Kyivstar TV", "url": "https://tv.kyivstar.ua/", "logo": "logos/kyivstar.svg", "theme": "kyivstar", "badge": "ТБ" }
+  ],
+  "kids": [
+    {
+      "id": "bing",
+      "name": "Bing польською",
+      "url": "https://www.youtube.com/watch?v=5PdHu8ZOizw&list=PLQz79qyZVFBLRBHF2Qw0Sqjl5JJTpADju",
+      "image": "kids/bing.jpg",
+      "source": "Bing Polski - Kanał Oficjalny, плейлист «Bing: Całe Odcinki - Kompilacje»"
+    },
+    {
+      "id": "gecko",
+      "name": "Gecko’s Garage польською",
+      "url": "https://www.youtube.com/watch?v=pbIdyr10cT0&list=PLeEW0l7Yrerc3yIdb-E87MJwH6o68P0mh",
+      "image": "kids/gecko.jpg",
+      "source": "Warsztat Gekona - Bajka o pojazdach po polsku, плейлист «Zbiór bajek dla dzieci | WSZYSTKIE Odcinki»"
+    },
+    {
+      "id": "bluey",
+      "name": "Bluey польською",
+      "url": "https://www.youtube.com/watch?v=-4gid0zPUC4",
+      "image": "kids/bluey.jpg",
+      "source": "Blue - Oficjalny Polski Kanał, «Najlepsze Odcinki Seria 1 i Seria 2» (1 год 16 хв). Тимчасово."
+    },
+    {
+      "id": "thomas",
+      "name": "Thomas & Friends польською",
+      "url": "https://www.youtube.com/watch?v=pdUUhVivo5A",
+      "image": "kids/thomas.jpg",
+      "source": "Tomek i przyjaciele (@tomekiprzyjacielepolska), «Co odnalazł Tomek?» (1 год 3 хв). Тимчасово."
+    }
+  ]
+}

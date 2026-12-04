@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
 from .base import Controller, MediaKey, MouseButton, VolumeState
 
@@ -61,3 +62,6 @@ class DummyController(Controller):
 
     def open_url(self, url: str) -> None:
         self._record("open", url)
+
+    def open_dashboard(self, page: Path) -> None:
+        self._record("dashboard", page.name)

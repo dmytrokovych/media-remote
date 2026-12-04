@@ -6,7 +6,8 @@ Writes to dist/:
   SHA256SUMS.txt                      checksums of both
   release-notes.md                    this version's section of CHANGELOG.md
 
-Usage: python scripts/build_release.py [--tag vX.Y.Z]   (run `npm run build` in frontend/ first)
+Usage: python scripts/build_release.py [--tag vX.Y.Z]   (run `npm run build` in frontend/ first;
+the desktop home screen is built from dashboard/ automatically)
 """
 
 from __future__ import annotations
@@ -43,6 +44,28 @@ def release_notes(version: str) -> str:
     return m[1].strip() + "\n"
 
 
+def package_files() -> list[Path]:
+    files = [ROOT / f for f in TOP_FILES + BACKEND_FILES]
+    files += [
+        p
+        for p in sorted((ROOT / "backend/media_remote").rglob("*"))
+        if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc"
+    ]
+    return files
+
+
+def write_zip(dest: Path, files: list[Path]) -> None:
+    with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as zf:
+        for path in files:
+            data = path.read_bytes()
+            if path.suffix in CRLF_SUFFIXES:  # cmd.exe needs CRLF for labels/goto
+                data = data.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+            info = zipfile.ZipInfo(f"MediaRemote/{path.relative_to(ROOT).as_posix()}", (2020, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            zf.writestr(info, data)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--tag", help="fail unless the tag equals v<app version>")
@@ -54,27 +77,22 @@ def main() -> int:
         print("Frontend not built: run `npm run build` in frontend/ first.", file=sys.stderr)
         return 1
     notes = release_notes(VERSION)
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import build_dashboard  # sibling script
 
-    files = [ROOT / f for f in TOP_FILES + BACKEND_FILES]
-    files += [
-        p
-        for p in sorted((ROOT / "backend/media_remote").rglob("*"))
-        if p.is_file() and "__pycache__" not in p.parts and p.suffix != ".pyc"
-    ]
+    try:
+        build_dashboard.build()  # -> backend/media_remote/home (the desktop home screen)
+    except build_dashboard.ContentError as exc:
+        print(f"Dashboard content error: {exc}", file=sys.stderr)
+        return 1
+
+    files = package_files()
     dist = ROOT / "dist"
     if dist.exists():
         shutil.rmtree(dist)
     dist.mkdir()
     versioned = dist / f"MediaRemote-{VERSION}-windows.zip"
-    with zipfile.ZipFile(versioned, "w", zipfile.ZIP_DEFLATED) as zf:
-        for path in files:
-            data = path.read_bytes()
-            if path.suffix in CRLF_SUFFIXES:  # cmd.exe needs CRLF for labels/goto
-                data = data.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
-            info = zipfile.ZipInfo(f"MediaRemote/{path.relative_to(ROOT).as_posix()}", (2020, 1, 1, 0, 0, 0))
-            info.compress_type = zipfile.ZIP_DEFLATED
-            info.external_attr = 0o644 << 16
-            zf.writestr(info, data)
+    write_zip(versioned, files)
     shutil.copyfile(versioned, dist / STABLE_NAME)
     sums = "".join(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in (versioned, dist / STABLE_NAME))
     (dist / "SHA256SUMS.txt").write_text(sums, encoding="utf-8")

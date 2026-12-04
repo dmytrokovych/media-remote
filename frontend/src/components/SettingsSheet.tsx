@@ -1,22 +1,32 @@
 import { useSyncExternalStore } from 'react'
 import { getSettings, subscribeSettings, updateSettings, type PlayMode } from '../lib/settings'
+import { isStandalone } from '../lib/install'
+import { InstallIcon } from './Icons'
 import { UpdatePanel } from './UpdatePanel'
 
-export function SettingsSheet({ onClose, onUnpair }: { onClose: () => void; onUnpair: () => void }) {
+export function SettingsSheet({
+  onClose,
+  onUnpair,
+  onInstall,
+}: {
+  onClose: () => void
+  onUnpair: () => void
+  onInstall: () => void
+}) {
   const s = useSyncExternalStore(subscribeSettings, getSettings)
   const modes: { id: PlayMode; label: string }[] = [
-    { id: 'media_key', label: 'Media key' },
-    { id: 'keyboard', label: 'Space key' },
+    { id: 'media_key', label: 'Медіаклавіша' },
+    { id: 'keyboard', label: 'Пробіл' },
   ]
 
   return (
     <div className="sheet-backdrop" onClick={onClose}>
-      <div className="sheet" role="dialog" aria-label="Settings" onClick={(e) => e.stopPropagation()}>
+      <div className="sheet" role="dialog" aria-label="Налаштування" onClick={(e) => e.stopPropagation()}>
         <div className="sheet-handle" />
-        <h2>Settings</h2>
+        <h2>Налаштування</h2>
 
         <label className="setting">
-          <span>Pointer speed</span>
+          <span>Швидкість курсора</span>
           <input
             type="range"
             min={0.6}
@@ -27,7 +37,7 @@ export function SettingsSheet({ onClose, onUnpair }: { onClose: () => void; onUn
           />
         </label>
         <label className="setting">
-          <span>Scroll speed</span>
+          <span>Швидкість прокручування</span>
           <input
             type="range"
             min={0.3}
@@ -39,7 +49,7 @@ export function SettingsSheet({ onClose, onUnpair }: { onClose: () => void; onUn
         </label>
 
         <div className="setting">
-          <span>Play / Pause sends</span>
+          <span>Кнопка «Відтворити / пауза» надсилає</span>
           <div className="choice">
             {modes.map((m) => (
               <button
@@ -52,21 +62,28 @@ export function SettingsSheet({ onClose, onUnpair }: { onClose: () => void; onUn
               </button>
             ))}
           </div>
-          <small>Use “Space key” if another app (e.g. Spotify) reacts instead of the browser.</small>
+          <small>Виберіть «Пробіл», якщо замість браузера реагує інша програма (наприклад, Spotify).</small>
         </div>
 
         <label className="setting row">
-          <span>Vibration feedback</span>
+          <span>Вібрація під час натискання</span>
           <input type="checkbox" checked={s.haptics} onChange={(e) => updateSettings({ haptics: e.target.checked })} />
         </label>
 
         <UpdatePanel />
 
+        {!isStandalone() && (
+          <button type="button" className="btn wide" onClick={onInstall}>
+            <InstallIcon size={20} />
+            <span>Додати пульт на головний екран</span>
+          </button>
+        )}
+
         <button type="button" className="btn danger wide" onClick={onUnpair}>
-          Unpair this phone
+          Відключити цей телефон
         </button>
         <button type="button" className="btn wide" onClick={onClose}>
-          Done
+          Готово
         </button>
       </div>
     </div>

@@ -55,19 +55,19 @@ export function KeyboardPanel() {
           ref={inputRef}
           className="type-input"
           value={value}
-          placeholder="Type here – text appears on the PC"
+          placeholder="Друкуйте тут: текст з’явиться на ПК"
           autoComplete="off"
           autoCorrect="off"
           autoCapitalize="off"
           spellCheck={false}
           enterKeyHint="send"
-          aria-label="Type on the PC"
+          aria-label="Введення тексту на комп’ютері"
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={onKeyDown}
         />
         {value && (
-          <button type="button" className="type-clear" onClick={reset} aria-label="Clear field (does not delete on PC)">
-            Clear
+          <button type="button" className="type-clear" onClick={reset} aria-label="Очистити поле (на ПК нічого не видаляється)">
+            Очистити
           </button>
         )}
       </form>
@@ -78,19 +78,19 @@ export function KeyboardPanel() {
         <Btn label="Tab" className="key" onPress={() => key('tab')}>
           Tab
         </Btn>
-        <Btn label="Left" className="key" repeat onPress={() => key('left')}>
+        <Btn label="Ліворуч" className="key" repeat onPress={() => key('left')}>
           <ArrowIcon size={18} style={{ transform: 'rotate(-90deg)' }} />
         </Btn>
-        <Btn label="Up" className="key" repeat onPress={() => key('up')}>
+        <Btn label="Вгору" className="key" repeat onPress={() => key('up')}>
           <ArrowIcon size={18} />
         </Btn>
-        <Btn label="Down" className="key" repeat onPress={() => key('down')}>
+        <Btn label="Вниз" className="key" repeat onPress={() => key('down')}>
           <ArrowIcon size={18} style={{ transform: 'rotate(180deg)' }} />
         </Btn>
-        <Btn label="Right" className="key" repeat onPress={() => key('right')}>
+        <Btn label="Праворуч" className="key" repeat onPress={() => key('right')}>
           <ArrowIcon size={18} style={{ transform: 'rotate(90deg)' }} />
         </Btn>
-        <Btn label="Backspace" className="key" repeat onPress={() => key('backspace')}>
+        <Btn label="Видалити" className="key" repeat onPress={() => key('backspace')}>
           <BackspaceIcon size={18} />
         </Btn>
         <Btn label="Enter" className="key accent" onPress={() => key('enter')}>

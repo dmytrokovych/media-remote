@@ -1,0 +1,409 @@
+/* «Домашній екран» — standalone desktop dashboard (opened via file:// in Chrome).
+   Sized for a maximised Chrome window on a 1920 × 1080 display, at any Windows scaling:
+   everything scales with the viewport and fits without scrolling. No blur, no continuous animation. */
+
+@font-face {
+  font-family: 'Montserrat';
+  font-weight: 500;
+  font-display: swap;
+  src: url('fonts/montserrat-cyrillic-500-normal.woff2') format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Montserrat';
+  font-weight: 500;
+  font-display: swap;
+  src: url('fonts/montserrat-latin-500-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212;
+}
+@font-face {
+  font-family: 'Montserrat';
+  font-weight: 600;
+  font-display: swap;
+  src: url('fonts/montserrat-cyrillic-600-normal.woff2') format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Montserrat';
+  font-weight: 600;
+  font-display: swap;
+  src: url('fonts/montserrat-latin-600-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212;
+}
+
+:root {
+  --bg: #0d0d10;
+  --panel: #16161b;
+  --panel-2: #1c1c22;
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.14);
+  --text: #f6f2ec;
+  --muted: #b3aca2;
+  --amber: #f2a65a;
+  --amber-soft: rgba(242, 166, 90, 0.35);
+  --radius: clamp(14px, 1.25vw, 26px);
+  --gap: clamp(12px, 1.3vw, 26px);
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  /* 16 px on a 1920 px wide window, scaling with the window (and Windows display scaling). */
+  font-size: clamp(11px, 0.834vw, 22px);
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  height: 100%;
+  min-height: 520px;
+  overflow: hidden;
+  color: var(--text);
+  font-family: 'Montserrat', 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
+  font-weight: 500;
+  background:
+    radial-gradient(70vw 38vh at 88% 112%, rgba(236, 128, 52, 0.2), transparent 70%),
+    radial-gradient(55vw 40vh at 8% -12%, rgba(150, 58, 28, 0.16), transparent 70%),
+    var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Thin amber light lines along the bottom edge (static SVG, no effects). */
+.glow-lines {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 22vh;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.page {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: clamp(14px, 2.2vh, 34px);
+  padding: clamp(16px, 3.4vh, 52px) clamp(20px, 2.6vw, 60px) clamp(18px, 3.6vh, 56px);
+}
+
+/* -- header ------------------------------------------------------------------ */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+}
+
+.title {
+  margin: 0;
+  font-size: clamp(26px, min(3.3rem, 6vh), 64px);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.nav {
+  display: flex;
+  gap: clamp(10px, 1.1vw, 22px);
+}
+
+.nav a {
+  display: grid;
+  place-items: center;
+  width: clamp(44px, min(4.4rem, 8vh), 86px);
+  aspect-ratio: 1;
+  border-radius: calc(var(--radius) * 0.85);
+  color: var(--text);
+  background: linear-gradient(180deg, #202027, #17171c);
+  border: 1px solid var(--line);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  transition: border-color 0.15s, transform 0.15s;
+}
+
+.nav a svg {
+  width: 46%;
+  height: 46%;
+}
+
+.nav a:hover {
+  border-color: var(--line-strong);
+  transform: translateY(-2px);
+}
+
+.nav a[aria-current='page'] {
+  color: #ffe3c4;
+  border-color: var(--amber);
+  background: linear-gradient(180deg, #3a2a1e, #24190f);
+  box-shadow:
+    0 0 0 1px rgba(242, 166, 90, 0.35),
+    0 0 22px rgba(242, 140, 60, 0.35);
+}
+
+a:focus-visible {
+  outline: 3px solid var(--amber);
+  outline-offset: 4px;
+}
+
+/* -- home layout ------------------------------------------------------------- */
+.home {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 1px clamp(220px, 19.5vw, 400px);
+  gap: clamp(16px, 1.9vw, 40px);
+}
+
+.v-divider {
+  background: linear-gradient(180deg, transparent, var(--line-strong) 12%, var(--line-strong) 88%, transparent);
+}
+
+.left {
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) 1px auto;
+  gap: var(--gap);
+}
+
+.services {
+  display: contents;
+}
+
+.services-row {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--gap);
+}
+
+.h-divider {
+  background: linear-gradient(90deg, transparent, var(--line-strong) 8%, var(--line-strong) 92%, transparent);
+}
+
+.kids {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: var(--gap);
+}
+
+/* -- tiles ------------------------------------------------------------------- */
+.tile {
+  position: relative;
+  display: block;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+  color: inherit;
+  text-decoration: none;
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+
+.tile:hover {
+  transform: translateY(-3px);
+  border-color: rgba(255, 220, 180, 0.35);
+}
+
+.kids .tile {
+  aspect-ratio: 16 / 9;
+}
+
+.tile img.art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Soft sheen on the top edge, like the reference glass tiles. */
+.tile::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), transparent 22%);
+}
+
+.service {
+  display: grid;
+  place-items: center;
+  container-type: size;
+}
+
+.service .bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.service .logo {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+}
+
+.service .logo img {
+  display: block;
+  height: 100%;
+  width: auto;
+}
+
+.youtube {
+  background: linear-gradient(120deg, #1d0709 0%, #3d0a0f 45%, #8e1018 100%);
+}
+.youtube .logo {
+  height: 23cqh;
+}
+
+.netflix {
+  background: #070707;
+}
+.netflix .logo {
+  height: 26cqh;
+  margin-right: 16cqw;
+}
+
+.hbomax {
+  background: linear-gradient(120deg, #120a2c 0%, #26115e 50%, #5a23b8 100%);
+}
+.hbomax .logo {
+  height: 44cqh;
+}
+
+.kyivstar {
+  background: linear-gradient(150deg, #06152b 0%, #0a2448 55%, #0e3466 100%);
+}
+.kyivstar .logo {
+  height: 30cqh;
+}
+.kyivstar .badge {
+  font-family: 'Segoe UI', 'Montserrat', sans-serif;
+  font-weight: 700;
+  font-size: 27cqh;
+  line-height: 1;
+  color: #c4f000;
+  letter-spacing: 0.01em;
+  margin-top: 0.12em;
+}
+
+/* -- QR panel ------------------------------------------------------------------ */
+.remote-panel {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(14px, 3.2vh, 40px);
+  padding: clamp(16px, 3vh, 40px) clamp(14px, 1.5vw, 32px);
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, #1a1a20, #141418);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+  text-align: center;
+}
+
+.remote-panel h2 {
+  margin: 0;
+  font-size: clamp(16px, 1.75rem, 34px);
+  font-weight: 600;
+}
+
+.qr-box {
+  position: relative;
+  width: min(100%, 38vh);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: calc(var(--radius) * 0.8);
+  background: #fff;
+  padding: 5%;
+}
+
+.qr-box img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.remote-panel p {
+  margin: 0;
+  max-width: 26ch;
+  color: var(--muted);
+  font-size: clamp(13px, 1.3rem, 24px);
+  line-height: 1.45;
+}
+
+.state-offline .qr-box,
+.state-loading .qr-box {
+  background: #1f1f25;
+  border: 1px solid var(--line);
+}
+
+.offline-icon {
+  display: grid;
+  place-items: center;
+  width: 42%;
+  height: 42%;
+  color: #8d877e;
+}
+
+.offline-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.offline-title {
+  color: var(--text) !important;
+  font-weight: 600;
+  font-size: clamp(15px, 1.5rem, 28px) !important;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* -- music / ambience -------------------------------------------------------- */
+.grid {
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: clamp(14px, 1.6vw, 34px);
+}
+
+/* Small windows (high Windows scaling on a small screen): allow scrolling instead of clipping. */
+@media (max-height: 540px), (max-width: 900px) {
+  body {
+    overflow: auto;
+  }
+  .page {
+    height: auto;
+    min-height: 100%;
+  }
+  .home,
+  .grid {
+    grid-auto-rows: 160px;
+  }
+  .left {
+    grid-template-rows: 170px 170px 1px 120px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tile,
+  .nav a {
+    transition: none;
+  }
+}

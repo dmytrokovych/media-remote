@@ -3,10 +3,10 @@ import { useSnapshot } from '../lib/remote'
 import { SettingsIcon } from './Icons'
 
 const LABELS: Record<Status, string> = {
-  online: 'Connected',
-  connecting: 'Connecting…',
-  offline: 'Offline · retrying',
-  unauthorized: 'Not paired',
+  online: 'Підключено',
+  connecting: 'Підключення…',
+  offline: 'Немає зв’язку · повторна спроба',
+  unauthorized: 'Не підключено',
 }
 
 export function StatusBar({ onSettings }: { onSettings: () => void }) {
@@ -16,14 +16,14 @@ export function StatusBar({ onSettings }: { onSettings: () => void }) {
       <div className={`status status-${snap.status}`} role="status" aria-live="polite">
         <span className="dot" />
         <div>
-          <div className="pc-name">{snap.name || 'Media PC'}</div>
+          <div className="pc-name">{snap.name || 'Комп’ютер'}</div>
           <div className="status-text">{LABELS[snap.status]}</div>
         </div>
       </div>
       <button
         type="button"
         className="icon-btn"
-        aria-label={snap.update?.available ? 'Settings (update available)' : 'Settings'}
+        aria-label={snap.update?.available ? 'Налаштування (є оновлення)' : 'Налаштування'}
         onClick={onSettings}
       >
         <SettingsIcon />
@@ -31,7 +31,7 @@ export function StatusBar({ onSettings }: { onSettings: () => void }) {
       </button>
       {snap.status === 'offline' && (
         <div className="offline-banner">
-          Can’t reach the PC. Check that Media Remote is running and both devices are on the same Wi-Fi.
+          Комп’ютер не відповідає. Перевірте, що пульт запущено, а телефон і комп’ютер у тій самій мережі Wi-Fi.
         </div>
       )}
     </header>

@@ -33,6 +33,8 @@ class Settings:
     bind: str = "0.0.0.0"
     # CIDR ranges allowed to connect. Empty = loopback + private (RFC 1918 / ULA / link-local).
     allowed_networks: list[str] = field(default_factory=list)
+    # Install stable releases automatically (when the remote has been idle for a while).
+    auto_update: bool = True
 
     @classmethod
     def load(cls, path: Path | None = None) -> Settings:

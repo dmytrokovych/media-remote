@@ -91,10 +91,10 @@ export function Touchpad() {
       onPointerUp={onUp}
       onPointerCancel={onCancel}
       onContextMenu={(e) => e.preventDefault()}
-      aria-label="Touchpad"
+      aria-label="Тачпад"
     >
       <div className="touchpad-hint">
-        Tap to click · Two fingers to scroll or right-click · Hold to drag
+        Дотик: клік · Двома пальцями: прокручування або правий клік · Утримання: перетягування
       </div>
       <div className="touchpad-edge" />
       <div ref={glowRef} className="touch-glow" />

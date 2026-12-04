@@ -99,24 +99,24 @@ def validate_url(raw: str) -> str:
     """Accept only well-formed absolute http(s) URLs. Returns the normalised URL."""
     url = (raw or "").strip()
     if not url:
-        raise InvalidURL("URL is empty")
+        raise InvalidURL("Адреса порожня")
     if len(url) > MAX_URL_LENGTH:
-        raise InvalidURL("URL is too long")
+        raise InvalidURL("Адреса задовга")
     if _FORBIDDEN_CHARS.search(url):
-        raise InvalidURL("URL contains invalid characters")
+        raise InvalidURL("Адреса містить недопустимі символи")
     try:
         parts = urlsplit(url)
         port = parts.port  # raises ValueError for a malformed port
     except ValueError as exc:
-        raise InvalidURL("URL is malformed") from exc
+        raise InvalidURL("Некоректна адреса") from exc
     if parts.scheme.lower() not in {"http", "https"}:
-        raise InvalidURL("Only http and https URLs are allowed")
+        raise InvalidURL("Дозволено лише адреси http і https")
     if not parts.hostname:
-        raise InvalidURL("URL has no host")
+        raise InvalidURL("В адресі немає сайту")
     if parts.username is not None or parts.password is not None:
-        raise InvalidURL("URLs with embedded credentials are not allowed")
+        raise InvalidURL("Адреси з логіном і паролем не дозволені")
     if port == 0:
-        raise InvalidURL("URL is malformed")
+        raise InvalidURL("Некоректна адреса")
     return parts._replace(scheme=parts.scheme.lower()).geturl()
 
 
@@ -125,7 +125,7 @@ def validate_url(raw: str) -> str:
 
 class PairingLocked(Exception):
     def __init__(self, retry_after: int) -> None:
-        super().__init__(f"Too many attempts, retry in {retry_after}s")
+        super().__init__(f"Забагато спроб. Спробуйте через {retry_after} с")
         self.retry_after = retry_after
 
 

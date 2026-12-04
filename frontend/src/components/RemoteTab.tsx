@@ -1,6 +1,7 @@
 import { getSettings } from '../lib/settings'
 import { useRemote } from '../lib/remote'
 import { Btn } from './Btn'
+import { HomeRow } from './HomeRow'
 import {
   BackIcon,
   CloseIcon,
@@ -23,17 +24,19 @@ export function RemoteTab() {
 
   return (
     <div className="screen remote">
-      <div className="segmented" aria-label="Browser">
-        <Btn label="Back" onPress={() => browser('back')}>
+      <HomeRow />
+
+      <div className="segmented" aria-label="Браузер">
+        <Btn label="Назад" onPress={() => browser('back')}>
           <BackIcon />
         </Btn>
-        <Btn label="Forward" onPress={() => browser('forward')}>
+        <Btn label="Вперед" onPress={() => browser('forward')}>
           <ForwardNavIcon />
         </Btn>
-        <Btn label="Reload" onPress={() => browser('refresh')}>
+        <Btn label="Оновити сторінку" onPress={() => browser('refresh')}>
           <ReloadIcon />
         </Btn>
-        <Btn label="Close tab" onPress={() => browser('close_tab')}>
+        <Btn label="Закрити вкладку" onPress={() => browser('close_tab')}>
           <CloseIcon />
         </Btn>
       </div>
@@ -41,26 +44,26 @@ export function RemoteTab() {
       <div className="spacer" />
 
       <div className="transport">
-        <Btn label="Seek backward" className="round seek" repeat onPress={() => media('seek_backward')}>
+        <Btn label="Перемотати назад" className="round seek" repeat onPress={() => media('seek_backward')}>
           <RewindIcon size={30} />
         </Btn>
-        <Btn label="Play / Pause" className="round play" onPress={() => media('play_pause')}>
+        <Btn label="Відтворити / пауза" className="round play" onPress={() => media('play_pause')}>
           <PlayPauseIcon size={44} />
         </Btn>
-        <Btn label="Seek forward" className="round seek" repeat onPress={() => media('seek_forward')}>
+        <Btn label="Перемотати вперед" className="round seek" repeat onPress={() => media('seek_forward')}>
           <ForwardIcon size={30} />
         </Btn>
       </div>
 
       <div className="secondary-row">
-        <Btn label="Previous track" className="pill" onPress={() => media('previous')}>
+        <Btn label="Попереднє" className="pill" onPress={() => media('previous')}>
           <PrevIcon size={20} />
         </Btn>
-        <Btn label="Fullscreen" className="pill grow" onPress={() => media('fullscreen')}>
+        <Btn label="На весь екран" className="pill grow" onPress={() => media('fullscreen')}>
           <FullscreenIcon size={20} />
-          <span>Fullscreen</span>
+          <span>На весь екран</span>
         </Btn>
-        <Btn label="Next track" className="pill" onPress={() => media('next')}>
+        <Btn label="Наступне" className="pill" onPress={() => media('next')}>
           <NextIcon size={20} />
         </Btn>
       </div>

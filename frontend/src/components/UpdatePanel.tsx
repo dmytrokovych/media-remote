@@ -4,17 +4,17 @@ import { useRemote, useSnapshot } from '../lib/remote'
 function statusLine(u: NonNullable<ReturnType<typeof useSnapshot>['update']>): string {
   switch (u.state) {
     case 'checking':
-      return 'Checking for updates…'
+      return 'Перевірка оновлень…'
     case 'downloading':
-      return `Downloading ${u.latest} on the PC… ${u.progress ?? 0}%`
+      return `Завантаження версії ${u.latest} на комп’ютер… ${u.progress ?? 0}%`
     case 'installing':
-      return 'Installing and restarting. The remote reconnects automatically.'
+      return 'Встановлення і перезапуск. Пульт підключиться знову автоматично.'
     case 'error':
-      return u.error ?? 'The update check failed'
+      return u.error ?? 'Не вдалося перевірити оновлення'
     default:
-      if (u.available) return `Version ${u.latest} is available`
-      if (u.checked_at) return `Up to date · checked ${new Date(u.checked_at).toLocaleTimeString()}`
-      return 'Not checked yet'
+      if (u.available) return `Доступна версія ${u.latest}`
+      if (u.checked_at) return `Встановлено останню версію · перевірено о ${new Date(u.checked_at).toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' })}`
+      return 'Ще не перевірено'
   }
 }
 
@@ -39,13 +39,17 @@ export function UpdatePanel() {
   const result = u.last_result
 
   return (
-    <section className="update-panel" aria-label="Software update">
+    <section className="update-panel" aria-label="Оновлення">
       <div className="update-head">
-        <span>Software update</span>
-        <span className="update-version">Installed {u.current}</span>
+        <span>Оновлення</span>
+        <span className="update-version">Версія {u.current}</span>
       </div>
       {result && result.status !== 'success' && (
-        <p className="update-warn">{result.message ?? `Update to ${result.to} failed`}</p>
+        <p className="update-warn">
+          {result.status === 'rolled_back'
+            ? `Не вдалося оновити до версії ${result.to}. Повернено версію ${result.from}.`
+            : `Не вдалося оновити до версії ${result.to}. Якщо пульт не працює, запустіть start.bat на комп’ютері.`}
+        </p>
       )}
       <p className={`update-status ${u.state === 'error' ? 'error' : ''}`} role="status">
         {statusLine(u)}
@@ -56,26 +60,27 @@ export function UpdatePanel() {
         </div>
       )}
       {u.available && u.notes && <pre className="update-notes">{u.notes}</pre>}
+      {u.auto && <small>Нові версії встановлюються автоматично, коли пультом не користуються.</small>}
       {u.available && !u.can_install && u.blocked_reason && <small>{u.blocked_reason}</small>}
       {confirming ? (
         <div className="update-confirm">
           <p>
-            Install {u.latest} now? The PC downloads it, restarts Media Remote and restores {u.current} if anything
-            fails. Settings and pairing are kept.
+            Встановити версію {u.latest} зараз? Комп’ютер завантажить її і перезапустить пульт. Якщо щось піде не так,
+            повернеться версія {u.current}. Налаштування і підключені телефони збережуться.
           </p>
           <div className="update-actions">
             <button type="button" className="btn grow" onClick={() => setConfirming(false)}>
-              Cancel
+              Скасувати
             </button>
             <button type="button" className="btn primary grow" onClick={() => void install()}>
-              Install {u.latest}
+              Встановити {u.latest}
             </button>
           </div>
         </div>
       ) : (
         <div className="update-actions">
           <button type="button" className="btn grow" disabled={busy || working} onClick={() => void check()}>
-            Check now
+            Перевірити зараз
           </button>
           {u.available && (
             <button
@@ -84,7 +89,7 @@ export function UpdatePanel() {
               disabled={!u.can_install || working}
               onClick={() => setConfirming(true)}
             >
-              Update &amp; restart
+              Оновити зараз
             </button>
           )}
         </div>

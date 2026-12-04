@@ -129,3 +129,31 @@ export const LinkIcon = make(
   </>,
 )
 export const PlayTileIcon = make(<path d="M9 7.5v9l7.5-4.5z" fill="currentColor" stroke="none" />)
+export const HomeIcon = make(<path d="M3.5 10.6 12 3.8l8.5 6.8V20a1 1 0 0 1-1 1h-5v-6.2h-5V21h-5a1 1 0 0 1-1-1z" />)
+export const MusicIcon = make(
+  <>
+    <path d="M9 18.2V5.6l11-2.1v12.3" />
+    <circle cx="6.4" cy="18.2" r="2.6" />
+    <circle cx="17.4" cy="15.8" r="2.6" />
+  </>,
+)
+export const FlameIcon = make(
+  <>
+    <path d="M12 21.5c-4.1 0-7-2.8-7-6.6 0-3.1 1.9-5.1 3.6-6.9.6 1.8 1.6 2.9 2.7 3.4-.4-3.6 1.1-6.6 3.7-8.9.4 2.7 1.8 4.4 3.1 5.9 1.4 1.6 2.9 3.3 2.9 6.2 0 4.1-3 6.9-9 6.9z" />
+    <path d="M12 21.5c-1.9 0-3.2-1.3-3.2-3.1 0-1.7 1.1-2.8 2.2-3.8.2 1 .8 1.6 1.4 1.9.1-1.5.7-2.6 1.7-3.4.4 1.5 2.1 2.6 2.1 4.8 0 2.1-1.6 3.6-4.2 3.6z" />
+  </>,
+)
+export const InstallIcon = make(
+  <>
+    <rect x="6" y="2.5" width="12" height="19" rx="2.5" />
+    <path d="M12 7v7M9 11.5l3 3 3-3M10.5 18.5h3" />
+  </>,
+)
+export const DotsIcon = make(
+  <>
+    <circle cx="12" cy="5" r="1.4" fill="currentColor" />
+    <circle cx="12" cy="12" r="1.4" fill="currentColor" />
+    <circle cx="12" cy="19" r="1.4" fill="currentColor" />
+  </>,
+)
+export const ShareIcon = make(<path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1" />)

@@ -8,3 +8,5 @@ __pycache__/
 frontend/node_modules/
 # Built by `npm run build` (and in CI); release ZIPs include it.
 backend/media_remote/static/
+# Built from dashboard/ by scripts/build_dashboard.py (and by build_release.py).
+backend/media_remote/home/

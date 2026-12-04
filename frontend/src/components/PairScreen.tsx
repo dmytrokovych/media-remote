@@ -15,7 +15,7 @@ export function PairScreen({ onPaired, notice }: { onPaired: (token: string) => 
       const res = await apiFetch<{ token: string }>('/api/pair', { body: { pin: code } })
       onPaired(res.token)
     } catch (err) {
-      setError(err instanceof ApiError && err.status === 401 ? 'Wrong PIN. Check the PC screen.' : (err as Error).message)
+      setError(err instanceof ApiError && err.status === 401 ? 'Неправильний PIN-код. Перевірте екран комп’ютера.' : (err as Error).message)
       setPin('')
     } finally {
       setBusy(false)
@@ -32,9 +32,9 @@ export function PairScreen({ onPaired, notice }: { onPaired: (token: string) => 
       <div className="pair-mark">
         <RemoteIcon size={34} />
       </div>
-      <h1>Connect to your PC</h1>
+      <h1>Пульт керування</h1>
       <p className="muted-text">
-        Scan the QR code shown on the PC with your camera, or enter the 6-digit PIN from the Media Remote window.
+        Відскануйте QR-код на екрані комп’ютера камерою телефона або введіть 6-значний PIN-код зі сторінки підключення.
       </p>
       {notice && <p className="pair-notice">{notice}</p>}
       <form onSubmit={submit} className="pair-form">
@@ -45,7 +45,7 @@ export function PairScreen({ onPaired, notice }: { onPaired: (token: string) => 
           pattern="[0-9]*"
           maxLength={6}
           placeholder="••••••"
-          aria-label="Pairing PIN"
+          aria-label="PIN-код"
           value={pin}
           onChange={(e) => {
             const digits = e.target.value.replace(/\D/g, '').slice(0, 6)
@@ -55,7 +55,7 @@ export function PairScreen({ onPaired, notice }: { onPaired: (token: string) => 
         />
         {error && <p className="pair-error">{error}</p>}
         <button type="submit" className="btn primary wide" disabled={busy || pin.length !== 6}>
-          {busy ? 'Connecting…' : 'Connect'}
+          {busy ? 'Підключення…' : 'Підключити'}
         </button>
       </form>
     </div>

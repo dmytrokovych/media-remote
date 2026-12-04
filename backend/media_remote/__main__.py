@@ -11,6 +11,7 @@ import time
 import urllib.error
 import urllib.request
 import webbrowser
+from pathlib import Path
 
 from . import __version__
 from .config import Settings, config_dir, new_token
@@ -38,12 +39,12 @@ def _redirect_output_to_log() -> None:
 
 
 def _print_banner(urls: list[str], pin: str, setup_url: str, qr_data: str) -> None:
-    print(f"\n  Media Remote {__version__} is running.\n")
-    print(f"  Phone address : {urls[0]}")
+    print(f"\n  Media Remote {__version__} працює.\n")
+    print(f"  Адреса для телефона : {urls[0]}")
     for extra in urls[1:]:
-        print(f"                  {extra}")
-    print(f"  Pairing PIN   : {pin}")
-    print(f"  QR code page  : {setup_url}  (opened in your browser)\n")
+        print(f"                        {extra}")
+    print(f"  PIN для підключення : {pin}")
+    print(f"  Сторінка з QR-кодом : {setup_url}  (відкрито в браузері)\n")
     try:
         import qrcode
 
@@ -52,22 +53,28 @@ def _print_banner(urls: list[str], pin: str, setup_url: str, qr_data: str) -> No
         qr.print_ascii(invert=True)
     except Exception:  # console without Unicode support: the setup page has the QR code
         pass
-    print("\n  Close this window or press Ctrl+C to stop.\n", flush=True)
+    print("\n  Щоб зупинити, закрийте це вікно або натисніть Ctrl+C.\n", flush=True)
+
+
+def _install_root() -> Path:
+    return Path(__file__).resolve().parent.parent.parent
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="media_remote", description="Phone remote control for a Windows media PC.")
-    parser.add_argument("--port", type=int, help="port to listen on (default from config, 8765)")
-    parser.add_argument("--no-browser", action="store_true", help="do not open the QR code page on start")
-    parser.add_argument("--background", action="store_true", help="run silently, logging to a file")
-    parser.add_argument("--dummy", action="store_true", help="log commands instead of controlling the PC")
-    parser.add_argument("--reset-token", action="store_true", help="unpair all phones (new access token)")
-    parser.add_argument("--enable-autostart", action="store_true", help="start with Windows (current user)")
-    parser.add_argument("--disable-autostart", action="store_true", help="do not start with Windows")
-    parser.add_argument("--stop", action="store_true", help="stop a running instance")
+    parser = argparse.ArgumentParser(prog="media_remote", description="Пульт керування для домашнього ПК з Windows.")
+    parser.add_argument("--port", type=int, help="порт (за замовчуванням з налаштувань, 8765)")
+    parser.add_argument("--no-browser", action="store_true", help="не відкривати сторінку з QR-кодом")
+    parser.add_argument("--background", action="store_true", help="працювати у фоні, журнал у файлі")
+    parser.add_argument("--logon", action="store_true", help="запуск після входу у Windows: відкрити домашній екран")
+    parser.add_argument("--watchdog", action="store_true", help="перезапустити пульт, якщо він не відповідає")
+    parser.add_argument("--dummy", action="store_true", help="лише записувати команди в журнал (для перевірки)")
+    parser.add_argument("--reset-token", action="store_true", help="від'єднати всі телефони (новий ключ доступу)")
+    parser.add_argument("--enable-autostart", action="store_true", help="запускати разом з Windows")
+    parser.add_argument("--disable-autostart", action="store_true", help="не запускати разом з Windows")
+    parser.add_argument("--stop", action="store_true", help="зупинити пульт")
     args = parser.parse_args(argv)
 
-    if args.background:
+    if args.background or args.watchdog:
         _redirect_output_to_log()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -79,21 +86,51 @@ def main(argv: list[str] | None = None) -> int:
     if args.reset_token:
         settings.token = new_token()
         settings.save()
-        print("Access token reset. All phones must pair again (scan the new QR code).")
+        print("Ключ доступу змінено. Усі телефони потрібно підключити знову (відскануйте новий QR-код).")
         return 0
     if args.enable_autostart or args.disable_autostart:
         from .autostart import set_autostart
 
         print(set_autostart(args.enable_autostart))
         return 0
-    if args.stop:
-        ok = _request(f"{local}/api/shutdown", settings.token, "POST", timeout=3)
-        print("Stopped." if ok else "Media Remote is not running.")
+    if args.watchdog:
+        from .autostart import _pythonw
+        from .runtime import start_detached, watchdog
+
+        root = _install_root()
+        result = watchdog(settings.port, root, lambda: start_detached(root, _pythonw()))
+        if result != "ok":
+            log.info("Watchdog: %s", result)
         return 0
+    if args.stop:
+        from .runtime import set_stopped
+
+        set_stopped(True)  # the watchdog leaves it off until it is started again
+        ok = _request(f"{local}/api/shutdown", settings.token, "POST", timeout=3)
+        print("Пульт зупинено." if ok else "Пульт не був запущений.")
+        return 0
+
+    from .dashboard import safe_install_dashboard
+    from .runtime import InstanceLock, set_stopped
+
+    set_stopped(False)  # an explicit start (start.bat, sign-in) re-enables the watchdog
+    home_page = safe_install_dashboard(settings.port)
+    if args.logon and home_page is not None:
+        from .browser import open_local_page
+
+        try:
+            open_local_page(home_page)  # once per sign-in; the dashboard works before the server is up
+        except Exception:
+            log.exception("Opening the dashboard failed")
+
     if _request(f"{local}/api/health"):
-        print(f"Media Remote is already running. Setup page: {local}/setup")
+        print(f"Пульт уже працює. Сторінка підключення: {local}/setup")
         if not (args.background or args.no_browser):
             webbrowser.open(f"{local}/setup")
+        return 0
+    lock = InstanceLock()
+    if not lock.acquire():
+        print("Пульт уже запускається.")
         return 0
 
     import uvicorn
@@ -117,6 +154,8 @@ def main(argv: list[str] | None = None) -> int:
             *(["--dummy"] if args.dummy else []),
         ],
         result_path=config_dir() / "update-result.json",
+        state_path=config_dir() / "update-state.json",
+        auto_install=settings.auto_update,
     )
     pairing = PairingManager()
     app = create_app(settings, create_controller(args.dummy), pairing, updater=updater)
@@ -132,6 +171,18 @@ def main(argv: list[str] | None = None) -> int:
     )
     server = uvicorn.Server(config)
     app.state.server = server
+
+    if layout is not None:
+        # Installed copy: bring start-with-Windows up to date (v1.1.0 -> watchdog task), keeping the user's choice.
+        def migrate_autostart() -> None:
+            from .autostart import migrate
+
+            try:
+                log.info("Autostart: %s", migrate())
+            except Exception:
+                log.exception("Autostart migration failed")
+
+        threading.Thread(target=migrate_autostart, daemon=True).start()
 
     ips = lan_ips()
     if not NetworkPolicy(settings.allowed_networks).allows(ips[0]):
@@ -162,7 +213,10 @@ def main(argv: list[str] | None = None) -> int:
     else:
         log.info("Started in background on port %s (%s)", settings.port, ", ".join(ips))
 
-    server.run()
+    try:
+        server.run()
+    finally:
+        lock.release()
     return 0 if server.started else 1
 
 

@@ -6,6 +6,7 @@ import asyncio
 import contextlib
 import functools
 import logging
+import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
@@ -50,6 +51,10 @@ class RemoteService:
         self._executor = ThreadPoolExecutor(1, thread_name_prefix="input", initializer=controller.thread_init)
         self.clients: set[Client] = set()
         self._last_state: VolumeState | None = None
+        self.last_activity = 0.0  # time.monotonic() of the last command from a phone
+
+    def touch(self) -> None:
+        self.last_activity = time.monotonic()
 
     async def run(self, fn, *args, **kwargs) -> Any:
         loop = asyncio.get_running_loop()
@@ -135,8 +140,18 @@ class RemoteService:
     async def click(self, button: str, double: bool = False) -> None:
         await self.run(self.controller.mouse_click, button, double)
 
+    async def open_dashboard(self, page: m.DashboardPage) -> None:
+        from .dashboard import page_path
+
+        path = page_path(page)
+        if not path.is_file():
+            raise FileNotFoundError(path)
+        await self.run(self.controller.open_dashboard, path)
+
     async def handle_ws(self, msg: Any, client: Client) -> None:
         c = self.controller
+        if not isinstance(msg, m.WsPing):
+            self.touch()
         match msg:
             case m.WsMove(dx=dx, dy=dy):
                 await self.run(c.mouse_move, dx, dy)

@@ -6,10 +6,12 @@ requires-python = ">=3.11"
 [tool.ruff]
 line-length = 120
 target-version = "py311"
-extend-exclude = ["media_remote/static"]
+extend-exclude = ["media_remote/static", "media_remote/home", "tests/legacy_v1_1_0"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+# User-facing text is Ukrainian: Cyrillic letters are intended, not confusables.
+ignore = ["RUF001", "RUF002", "RUF003"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

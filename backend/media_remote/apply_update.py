@@ -22,6 +22,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 PROTECTED = {".venv", ".update", ".git"}
+MARKER = "applying.json"  # tells the watchdog (media_remote --watchdog) not to start the app meanwhile
 log = logging.getLogger("apply_update")
 
 
@@ -59,7 +60,7 @@ def wait_for_exit(pid: int, timeout: float) -> None:
                 os.kill(pid, 15)
             time.sleep(2)
             if pid_alive(pid):
-                raise Failed("The running app could not be stopped")
+                raise Failed("Не вдалося зупинити запущений пульт")
             return
         time.sleep(0.25)
 
@@ -109,7 +110,7 @@ def run_pip(python: str, requirements: Path) -> None:
     )
     if proc.returncode != 0:
         log.error("pip failed: %s", proc.stdout[-2000:] + proc.stderr[-2000:])
-        raise Failed("Installing the new dependencies failed")
+        raise Failed("Не вдалося встановити нові залежності")
 
 
 def start_app(root: Path, pythonw: str, start_args: list[str]) -> subprocess.Popen:
@@ -169,7 +170,7 @@ def apply(args: argparse.Namespace) -> int:
     start_args = json.loads(args.start_args)
     names = sorted(os.listdir(staging))
     if not names or any(n in PROTECTED or n in ("", ".", "..") or "/" in n or "\\" in n for n in names):
-        raise Failed("Invalid update contents")
+        raise Failed("Некоректний вміст оновлення")
 
     wait_for_exit(args.pid, 30)
     wait_port_free(args.port, 15)
@@ -196,7 +197,7 @@ def apply(args: argparse.Namespace) -> int:
             run_pip(args.python, root / "backend" / "requirements.txt")
         proc = start_app(root, args.pythonw, start_args)
         if not wait_healthy(args.port, args.to_version, proc, 60):
-            raise Failed(f"Version {args.to_version} did not start")
+            raise Failed(f"Версія {args.to_version} не запустилася")
     except Exception as exc:
         log.exception("Update failed, restoring %s", args.from_version)
         stop_proc(proc)
@@ -214,12 +215,12 @@ def apply(args: argparse.Namespace) -> int:
                 log.exception("Restoring previous dependencies failed")
         restarted = start_app(root, args.pythonw, start_args)
         ok = wait_healthy(args.port, args.from_version, restarted, 60)
-        message = str(exc) if isinstance(exc, Failed) else "Installing the update failed"
+        message = str(exc) if isinstance(exc, Failed) else "Не вдалося встановити оновлення"
         write_result(
             Path(args.result),
             status="rolled_back" if ok else "failed",
             **{"from": args.from_version, "to": args.to_version},
-            message=message + (f"; restored {args.from_version}" if ok else "; run start.bat to restart"),
+            message=message + (f". Відновлено версію {args.from_version}" if ok else ". Запустіть start.bat"),
         )
         remove(failed)
         return 1
@@ -242,6 +243,9 @@ def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(
         filename=args.log, level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", encoding="utf-8"
     )
+    marker = Path(args.root) / ".update" / MARKER
+    with contextlib.suppress(OSError):
+        marker.write_text(json.dumps({"pid": os.getpid(), "to": args.to_version}), encoding="utf-8")
     try:
         return apply(args)
     except Exception as exc:
@@ -253,9 +257,12 @@ def main(argv: list[str] | None = None) -> int:
             Path(args.result),
             status="failed",
             **{"from": args.from_version, "to": args.to_version},
-            message=str(exc) if isinstance(exc, Failed) else "The update was aborted",
+            message=str(exc) if isinstance(exc, Failed) else "Оновлення скасовано",
         )
         return 1
+    finally:
+        with contextlib.suppress(OSError):
+            marker.unlink()
 
 
 if __name__ == "__main__":

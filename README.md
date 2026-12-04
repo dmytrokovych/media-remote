@@ -1,156 +1,217 @@
 # Media Remote
 
-Control a Windows media PC (Netflix, YouTube and other browser content on an HDMI display) from your
-Android phone's browser over local Wi‑Fi. No app to install on the phone, no cloud, no accounts.
+Домашній екран для ноутбука з Windows, підключеного до телевізора чи монітора через HDMI, і пульт
+керування в браузері телефона через домашню мережу Wi‑Fi. Без хмари, без облікових записів, без
+застосунків із магазину.
 
-- **Remote**: play/pause, seek, previous/next, fullscreen, system volume slider (synced with the PC), mute,
-  browser back/forward/reload/close tab
-- **Touchpad**: move, tap to click, two‑finger scroll / right‑click, hold to drag, right‑edge scroll strip,
-  live keyboard with Esc/Tab/arrows/Backspace/Enter
-- **Web**: open any http(s) link in the PC's default browser, paste from the phone, YouTube/Netflix shortcuts,
-  recent links
-- Automatic reconnection with a clear connection status
+![Домашній екран](docs/screenshots/desktop-home.jpg)
 
-## Install (Windows 10/11)
+- **Домашній екран** у Chrome: YouTube, Netflix, HBO Max, Kyivstar TV, мультфільми, сторінки
+  «Музика» й «Атмосфера» та QR‑код для підключення телефона.
+- **Пульт**: кнопка «На домашній екран», відтворення / пауза, перемотування, попереднє / наступне, на весь
+  екран, гучність Windows (синхронізується з комп’ютером), керування вкладками браузера.
+- **Тачпад**: курсор, клік дотиком, прокручування двома пальцями, правий клік, перетягування, клавіатура.
+- **Посилання**: відкрити будь‑яке посилання http(s) на комп’ютері, вставити з телефона, нещодавні.
+- **Автоматичні оновлення** з перевіркою SHA‑256 і поверненням попередньої версії, якщо щось пішло не так.
 
-**Download the latest version:** <https://github.com/dmytrokovych/media-remote/releases/latest/download/MediaRemote-windows.zip>
-(permanent link, no GitHub account needed). After this first install, updates are installed from the phone.
+<p>
+<img src="docs/screenshots/phone-remote.jpg" width="240" alt="Пульт">
+<img src="docs/screenshots/phone-install.jpg" width="240" alt="Встановлення на телефон">
+<img src="docs/screenshots/phone-settings.jpg" width="240" alt="Налаштування">
+</p>
 
-1. Unzip it somewhere permanent and writable, e.g. `Documents\MediaRemote`. To upgrade an older manual install,
-   unzip over the same folder.
-2. Double‑click **`install.bat`**. It finds Python 3.11+ (or installs Python 3.12 for your user with `winget`),
-   creates `.venv`, installs dependencies and optionally enables start with Windows. No admin rights needed.
-3. Double‑click **`start.bat`**. A page with a **QR code** and a **PIN** opens in your browser.
-4. On first start Windows Firewall asks about Python: allow it on **Private networks** only.
-   Your Wi‑Fi must be set to the *Private* network profile (Settings → Network → Wi‑Fi → your network).
+## Встановлення (Windows 10/11)
 
-## Connect the phone
+**Завантажити останню версію:** <https://github.com/dmytrokovych/media-remote/releases/latest/download/MediaRemote-windows.zip>
+(постійне посилання, обліковий запис GitHub не потрібен). Після першого встановлення пульт оновлюється сам.
 
-Connect the phone to the same Wi‑Fi and scan the QR code with the camera. It opens the remote and pairs
-automatically. Or open the address shown (e.g. `http://192.168.1.20:8765`) and type the PIN.
-In Chrome, use **⋮ → Add to Home screen** for an app‑like icon.
+1. Розпакуйте архів у постійну теку, до якої є доступ на запис, наприклад `Документи\MediaRemote`.
+2. Двічі клацніть **`install.bat`**. Він знайде Python 3.11+ (або встановить Python 3.12 для вашого
+   користувача через `winget`), створить `.venv` і встановить залежності. Права адміністратора не потрібні.
+   На запитання про автозапуск натисніть **Enter** (так).
+3. Двічі клацніть **`start.bat`**. Відкриється сторінка з **QR‑кодом** і **PIN‑кодом**.
+4. Під час першого запуску Брандмауер Windows запитає про Python: дозвольте доступ лише в
+   **приватних мережах**. Ваша мережа Wi‑Fi має бути позначена як *приватна*
+   (Параметри → Мережа й Інтернет → Wi‑Fi → ваша мережа → Тип мережевого профілю: Приватна).
 
-To show the QR code again, open `http://localhost:8765/setup` on the PC or run `start.bat` again.
+### Що відбувається після входу у Windows
 
-## Commands
+Якщо автозапуск увімкнено, після входу у Windows:
 
-| Action | How |
+- пульт тихо запускається у фоні (без вікон);
+- домашній екран один раз відкривається в Chrome;
+- кожні 5 хвилин завдання «MediaRemote Watchdog» у Планувальнику завдань перевіряє, чи працює пульт, і
+  перезапускає його, якщо він зупинився. Chrome при цьому не відкривається. Після `stop.bat` пульт не
+  перезапускається, доки ви знову не запустите `start.bat`.
+
+Увімкнути / вимкнути: `start.bat --enable-autostart` / `start.bat --disable-autostart`.
+
+### Одноразове налаштування Chrome (за бажанням)
+
+Щоб домашній екран відкривався і тоді, коли ви самі запускаєте Chrome:
+
+1. Chrome → **Налаштування** → **Під час запуску**.
+2. **Відкривати певну сторінку або набір сторінок** → **Додати нову сторінку**.
+3. Вставте адресу домашнього екрана. Її показує `install.bat` і сторінка `http://localhost:8765/setup`,
+   вона має вигляд `file:///C:/Users/<ім’я>/AppData/Roaming/MediaRemote/home/index.html`.
+
+Ця адреса не змінюється під час оновлень. Домашній екран працює і тоді, коли пульт вимкнено чи оновлюється:
+замість QR‑коду тоді видно «Пульт недоступний», а QR‑код повертається сам.
+
+Порада: розгорніть Chrome на весь екран (кнопка «Розгорнути»), домашній екран розрахований на
+1920 × 1080 і будь‑яке масштабування Windows.
+
+## Підключення телефона
+
+Підключіть телефон до тієї самої мережі Wi‑Fi і відскануйте QR‑код на домашньому екрані камерою телефона.
+Пульт відкриється і підключиться автоматично. Або відкрийте адресу зі сторінки підключення
+(наприклад, `http://192.168.1.20:8765`) і введіть PIN‑код.
+
+Після підключення пульт запропонує **«Встановити застосунок»** або **«Продовжити в браузері»**.
+
+- Якщо браузер дозволяє справжнє встановлення, кнопка відкриває системне вікно встановлення.
+- Зазвичай пульт працює через домашню мережу без HTTPS, і браузери (Chrome, Safari) не дозволяють
+  встановити такий сайт як окремий застосунок. Тоді пульт показує, як додати його на головний екран через
+  меню браузера (Chrome: **⋮ → Додати на головний екран**; Safari: **Поділитися → На початковий екран**).
+  Результат: значок на головному екрані, який відкриває пульт. Підключення до комп’ютера зберігається.
+- На iPhone ярлик на головному екрані має окреме сховище, тож після першого відкриття з нього, можливо,
+  доведеться один раз знову відсканувати QR‑код.
+
+Пропозиція показується один раз. Пізніше її можна відкрити в **Налаштуваннях → Додати пульт на головний
+екран**.
+
+## Команди
+
+| Дія | Як |
 | --- | --- |
-| Start with console | `start.bat` |
-| Start without window | `start-background.bat` (log: `%APPDATA%\MediaRemote\media-remote.log`) |
-| Stop | `stop.bat` |
-| Start with Windows on/off | `start.bat --enable-autostart` / `start.bat --disable-autostart` |
-| Unpair all phones | `start.bat --reset-token` |
-| Other port | `start.bat --port 9000` |
+| Запустити з вікном консолі | `start.bat` |
+| Запустити без вікна | `start-background.bat` (журнал: `%APPDATA%\MediaRemote\media-remote.log`) |
+| Зупинити | `stop.bat` |
+| Автозапуск увімкнути / вимкнути | `start.bat --enable-autostart` / `start.bat --disable-autostart` |
+| Відключити всі телефони | `start.bat --reset-token` |
+| Інший порт | `start.bat --port 9000` |
 
-Settings live in `%APPDATA%\MediaRemote\config.json` (`port`, `allowed_networks`, access `token`).
+Налаштування зберігаються в `%APPDATA%\MediaRemote\config.json` (`port`, `allowed_networks`, ключ
+доступу `token`, `auto_update`).
 
-## Updates
+## Оновлення
 
-Media Remote checks this repository's latest **stable** GitHub Release at startup and every 6 hours.
-**Settings** on the phone shows the installed and available versions with release notes. **Check now**
-checks manually. **Update & restart** asks for confirmation, then:
+Пульт перевіряє останню **стабільну** версію в GitHub Releases цього репозиторію після запуску та кожні
+6 годин. Нова версія встановлюється **автоматично**, коли пультом не користувалися щонайменше 15 хвилин
+(щоб не переривати керування). Вікна при цьому не з’являються, Chrome не відкривається, домашній екран і
+відео в Chrome продовжують працювати. Пульт на телефоні перепідключається сам.
 
-1. The PC downloads the package (an interrupted download resumes on the next attempt) and verifies its size
-   and SHA-256 against GitHub's asset digest and the release's `SHA256SUMS.txt`.
-2. The package is unpacked to `.update\staging` with path-traversal, link and size checks.
-3. Media Remote stops, and a helper moves the old files to `.update\backup`, moves the new ones in, runs
-   `pip install` only if `requirements.txt` changed, starts the new version and checks that it reports the new
-   version number.
-4. If any step fails, the backup is restored and the previous version restarts. The phone shows the outcome.
+1. Комп’ютер завантажує пакет (перерване завантаження продовжується) і перевіряє розмір і SHA‑256 за
+   контрольною сумою GitHub і файлом `SHA256SUMS.txt`.
+2. Пакет розпаковується в `.update\staging` з перевіркою шляхів, посилань і розміру.
+3. Пульт зупиняється, помічник переносить старі файли в `.update\backup`, нові на їхнє місце, запускає нову
+   версію і перевіряє, що вона працює.
+4. Якщо будь‑який крок не вдався, повертається попередня версія. Версія, яка не встановилася, автоматично
+   більше не встановлюється (її можна встановити вручну з телефона).
 
-Settings, pairing and autostart live outside the program folder (`%APPDATA%\MediaRemote`, registry) and are
-kept. After an update Media Remote runs in the background (no console window). Updates are offered only to
-installs made with `install.bat`, not to git checkouts. `.update\update.log` records what happened.
+Одночасно може виконуватися лише одне оновлення. Налаштування, підключені телефони й автозапуск
+зберігаються. **Налаштування → Оновлення** на телефоні показує версії й дозволяє перевірити або
+встановити оновлення вручну. Щоб вимкнути автоматичне встановлення, задайте `"auto_update": false` у
+`config.json`. Журнали: `.update\update.log`, `%APPDATA%\MediaRemote\media-remote.log`,
+`%APPDATA%\MediaRemote\watchdog.log`.
 
-Trust: release data comes only from `api.github.com/repos/dmytrokovych/media-remote` over HTTPS. The package
-must be the release's own asset at its canonical `github.com/dmytrokovych/media-remote/releases/download/` URL.
-The phone can only ask to check, or to install the exact version it was shown; it cannot pass URLs or files.
-Anyone with write access to the repository can publish releases, so protect that GitHub account (2FA).
+### Оновлення з версії 1.1.0
 
-## Security
+Версія 1.1.0 встановлює 1.2.0 своїм звичайним способом, але лише після підтвердження:
 
-- **Pairing**: every request needs a 192‑bit access token. The QR code carries it in the URL fragment,
-  which is never sent over the network. The 6‑digit PIN (new on every start) can be exchanged for the token;
-  5 wrong PINs lock pairing for 60 s and 25 disable PIN pairing until restart.
-- **Network restriction**: only loopback and private addresses (10/8, 172.16/12, 192.168/16, link‑local,
-  IPv6 ULA) may connect. To narrow it, set e.g. `"allowed_networks": ["192.168.1.0/24"]`. Requests with a
-  foreign `Host` header are rejected (DNS‑rebinding protection), and so are cross‑origin WebSockets.
-  The setup page (it shows the token) is served only to the PC itself.
-- **Updates**: authenticated phones can only trigger a check or approve the announced version (see Updates).
-- **Validated commands only**: URLs must be absolute `http`/`https` without credentials. Keys come from a
-  fixed whitelist (no Windows key), and text and repeat counts are size‑limited. There is no endpoint that
-  runs programs or shell commands.
-- Traffic is plain HTTP on your LAN, like most local remotes: use it on a trusted home network.
+1. На телефоні відкрийте **Settings** (значок у правому верхньому куті) → **Check now** (у версії 1.1.0
+   інтерфейс ще англійською).
+2. Натисніть **Update & restart** і підтвердіть **Install 1.2.0**.
+3. Приблизно за хвилину пульт перезапуститься у версії 1.2.0, інтерфейс телефона оновиться сам і стане
+   українським. Автозапуск, якщо він був увімкнений, оновиться автоматично: з’явиться завдання
+   відновлення, а після наступного входу у Windows відкриється домашній екран. Подальші оновлення
+   встановлюються автоматично.
 
-## How it works and limitations
+Якщо автозапуск був вимкнений, увімкніть його один раз: `start.bat --enable-autostart`.
 
-| Function | Implementation | Notes |
+## Якщо щось не працює
+
+| Проблема | Що зробити |
+| --- | --- |
+| На домашньому екрані «Пульт недоступний» | Запустіть `start.bat`. Якщо працює автозапуск, пульт відновиться протягом 5 хвилин. Подивіться `%APPDATA%\MediaRemote\media-remote.log` |
+| Телефон пише «Комп’ютер не відповідає» | Телефон і комп’ютер мають бути в одній мережі Wi‑Fi, мережа позначена як приватна, Python дозволений у Брандмауері для приватних мереж |
+| «Комп’ютер більше не розпізнає цей телефон» | Після `--reset-token` відскануйте QR‑код знову |
+| Відтворення / пауза керує іншою програмою (Spotify тощо) | **Налаштування → Кнопка «Відтворити / пауза» надсилає: Пробіл** |
+| Перемотування не працює | Клікніть по відео тачпадом, щоб вікно браузера було активним |
+| Домашній екран не відкривається після входу | Перевірте автозапуск (`start.bat --enable-autostart`) і що Chrome встановлено. Відкрийте `http://localhost:8765/setup`, щоб побачити адресу домашнього екрана |
+| Оновлення не встановилося | На телефоні в **Налаштування → Оновлення** видно причину. Подробиці в `.update\update.log` |
+| QR‑код показує стару адресу після зміни мережі | Він оновлюється сам кожні 20 секунд |
+
+## Безпека
+
+- **Підключення**: кожен запит потребує 192‑бітового ключа доступу. QR‑код передає його у фрагменті
+  адреси, який ніколи не надсилається мережею. 6‑значний PIN‑код (новий після кожного запуску) можна
+  обміняти на ключ. 5 неправильних спроб блокують PIN на 60 с, 25 вимикають його до перезапуску.
+- **QR‑код на домашньому екрані** віддається лише самому комп’ютеру (`127.0.0.1`), без CORS і без кешування.
+  Інші пристрої в мережі та сторонні сайти не можуть його прочитати.
+- **Обмеження мережі**: підключатися можуть лише локальні та приватні адреси (10/8, 172.16/12, 192.168/16,
+  link‑local, IPv6 ULA). Звузити: `"allowed_networks": ["192.168.1.0/24"]`. Запити з чужим заголовком
+  `Host` і WebSocket з інших сайтів відхиляються.
+- **Кнопка «На домашній екран»** відкриває лише одну з трьох фіксованих сторінок домашнього екрана.
+  Довільні файли чи програми запускати не можна.
+- **Оновлення**: дані про версію беруться лише з `api.github.com/repos/dmytrokovych/media-remote` через
+  HTTPS, пакет має бути файлом цього релізу і збігатися з контрольною сумою. Телефон може лише попросити
+  перевірити або встановити показану йому версію.
+- **Перевірені команди**: адреси лише `http`/`https` без логіна й пароля, клавіші з фіксованого списку
+  (без клавіші Windows), довжина тексту обмежена.
+- Трафік у домашній мережі йде через звичайний HTTP: використовуйте пульт у довіреній мережі.
+
+## Як це працює і обмеження
+
+| Функція | Реалізація | Примітки |
 | --- | --- | --- |
-| Play/Pause, previous/next | Windows media keys → the active media session (Chrome/Edge/Firefox support it) | If another app (e.g. Spotify) grabs the keys, choose **Settings → Play/Pause sends: Space key** |
-| Seek | ←/→ keys (YouTube: 5 s, Netflix: 10 s) | Goes to the focused window. Click the video (touchpad) first if a seek does nothing |
-| Fullscreen | `F` key (YouTube, Netflix, most players) | Browser fullscreen (`F11`) is available via the API (`/api/browser/fullscreen`) |
-| Browser navigation | Alt+←, Alt+→, F5, Ctrl+W | Acts on the foreground browser window |
-| Volume / mute | Windows Core Audio on the default playback device (also HDMI audio) | Changes made on the PC appear on the phone within ~1 s. If Core Audio is unavailable, −/+ media keys are shown instead |
-| Mouse / keyboard | `SendInput` | Windows blocks input to elevated (admin) windows, UAC prompts and the lock screen |
-| Open URL | Default browser via `ShellExecute` | The browser may open behind the active window, a Windows focus rule |
-| Paste | Clipboard API needs HTTPS, so on plain HTTP **Paste** focuses the field. Then tap Gboard's clipboard suggestion or long‑press → Paste. Shared text such as “Look: https://…” is cleaned up automatically | |
+| Домашній екран | Статичні сторінки в `%APPDATA%\MediaRemote\home`, відкриваються в Chrome через `file://` | Працює без пульта й без інтернету (крім самих сервісів). Шрифт і зображення локальні |
+| Відтворення / пауза, попереднє / наступне | Медіаклавіші Windows | Chrome / Edge / Firefox їх підтримують |
+| Перемотування | Клавіші ← / → (YouTube: 5 с, Netflix: 10 с) | Діє на активне вікно |
+| На весь екран | Клавіша `F` | YouTube, Netflix, більшість плеєрів |
+| Гучність | Windows Core Audio (зокрема звук HDMI) | Зміни на комп’ютері видно на телефоні за ~1 с |
+| Миша / клавіатура | `SendInput` | Windows не дозволяє керувати вікнами адміністратора, UAC і екраном блокування |
+| Відкрити посилання | Браузер за замовчуванням | Може відкритися позаду активного вікна (правило Windows) |
 
-**Optional Android share sheet**: a full Web Share Target needs an installed HTTPS PWA, which this project
-deliberately avoids. Alternatives: open `http://<pc>:8765/?url=<link>` (prefills the Web tab), or use an
-automation app such as *HTTP Shortcuts* as a share target that sends
-`POST /api/open` with header `Authorization: Bearer <token>` and body `{"url": "<shared text>"}`.
-
-## API (summary)
-
-REST (all except health/pair need `Authorization: Bearer <token>`): `GET /api/health`, `POST /api/pair`,
-`GET /api/state`, `POST /api/media/{play_pause|next|previous|stop|seek_forward|seek_backward|fullscreen}`,
-`POST /api/browser/{back|forward|refresh|close_tab|fullscreen}`, `GET|POST /api/volume`,
-`POST /api/open`, `POST /api/open/{youtube|netflix}`, `POST /api/keyboard/key`, `POST /api/keyboard/text`,
-`POST /api/mouse/click`.
-WebSocket `/ws` (first message `{"t":"auth","token":…}`) carries touchpad, typing, volume and state updates.
-
-## Development
+## Development (English)
 
 ```
-backend/   FastAPI app (media_remote/), controllers (windows.py = SendInput + Core Audio), tests/
-frontend/  React + TypeScript + Vite; `npm run build` writes into backend/media_remote/static
-scripts/   install.ps1, build_release.py
+backend/    FastAPI app (media_remote/), controllers (windows.py = SendInput + Core Audio), tests/
+frontend/   React + TypeScript + Vite; `npm run build` writes into backend/media_remote/static
+dashboard/  desktop home screen: content/*.json (tiles, links), images/, fonts/, src/ (CSS + JS)
+scripts/    install.ps1, build_dashboard.py, build_release.py
 ```
 
 ```bash
-# backend (Python 3.11+)
 python -m venv .venv && .venv/bin/pip install -r backend/requirements-dev.txt
+python scripts/build_dashboard.py                # -> backend/media_remote/home
 cd backend && ../.venv/bin/python -m pytest && ../.venv/bin/ruff check . && ../.venv/bin/ruff format --check .
-../.venv/bin/python -m media_remote --dummy     # any OS: logs commands instead of controlling the PC
-
-# frontend
+../.venv/bin/python -m media_remote --dummy      # any OS: logs commands instead of controlling the PC
 cd frontend && npm install && npm run lint && npm test && npm run build
-npm run dev                                     # dev server, proxies /api and /ws to :8765
-
-# release zip -> dist/
-python scripts/build_release.py
+python scripts/build_release.py                  # release ZIPs -> dist/ (builds the dashboard too)
 ```
 
-**Releasing**: bump `__version__` in `backend/media_remote/__init__.py`, add a `## x.y.z` section to
-`CHANGELOG.md` and push to `main`. Then either click **Actions → Release → Run workflow** (branch `main`) on
-GitHub, or push a matching tag (`git tag vX.Y.Z && git push origin vX.Y.Z`). The *Release* workflow runs all
-checks (Linux and Windows), tags the commit, builds the ZIPs and checksums and publishes the GitHub Release.
-Installed copies then offer the update. CI runs on every push and pull request.
+**Content**: edit `dashboard/content/home.json`, `music.json`, `ambience.json` (links must be https on an
+allowed host, images live in `dashboard/images/`). The build validates the content and renders it into
+static HTML, because `file://` pages cannot fetch JSON. Bluey and Thomas are temporary picks.
 
-Dependencies are pinned to versions tested together. FastAPI stays below 0.142, which added a hard
-OpenTelemetry dependency.
+**Releasing**: bump `__version__` in `backend/media_remote/__init__.py` and add a `## x.y.z` section to
+`CHANGELOG.md`, then push to `main`. The *Release* workflow runs all checks (Linux and Windows), tags the
+commit and publishes the GitHub Release with `MediaRemote-<version>-windows.zip`, `MediaRemote-windows.zip`
+and `SHA256SUMS.txt`, using only the built‑in `GITHUB_TOKEN`. Pushes that do not change the version release
+nothing. Fallbacks: **Actions → Release → Run workflow**, or push a matching tag `vX.Y.Z`.
+Do not change `backend/requirements.txt` casually: a change makes the updater run `pip` on the PC.
 
 ## Verification status
 
-Automated (CI on Linux and Windows runners): backend unit/API/WebSocket tests (pytest), Windows `INPUT` structure layout and event
-builders (tested off‑Windows), frontend logic tests (Vitest: gestures, reconnection, URL parsing, typing diff),
-and a browser end‑to‑end run (Playwright, Pixel 7 emulation) against the real server in `--dummy` mode
-covering pairing, buttons, volume, touchpad, typing, links and reconnection. The updater's
-install/rollback helper is tested with real processes (old app running → files swapped → new version healthy,
-and a broken version → automatic rollback) on both Linux and the Windows CI runner.
+Automated (CI on Linux and Windows runners): backend unit/API/WebSocket tests, dashboard build and install,
+local‑only QR endpoint, the «home» command, watchdog / single instance / scheduled task XML (and real
+`schtasks` + registry round‑trips on the Windows runner), automatic update policy, the update helper with
+real processes (success and rollback), and an upgrade from 1.1.0 that uses an unmodified copy of 1.1.0's own
+updater code. Frontend logic tests (Vitest). Playwright screenshots of the dashboard at 1920 × 945
+(100 %), 1536 × 756 (125 %), 1280 × 620 (150 %) with the remote online, offline and recovering without a
+reload, and of the phone UI in Pixel 7 emulation.
 
-**Not yet verified on real Windows hardware or a physical phone**: the `SendInput` / Core Audio / `ShellExecute`
-calls, `install.ps1`, the batch files, autostart, firewall behaviour, and an update installed from the phone on
-a real laptop. Please report anything that does
-not work.
+**Not verified on real hardware**: the Windows laptop (Chrome start‑up, Task Scheduler at sign‑in, focus
+behaviour, `SendInput` / Core Audio), a physical phone (camera scan, adding to the home screen), and an
+unattended update on a real install.

@@ -97,14 +97,14 @@ def test_parse_release_rejects(over):
 def test_parse_release_rejects_foreign_urls(url):
     data = release_json(make_zip())
     data["assets"][0]["browser_download_url"] = url
-    with pytest.raises(UpdateError, match="official"):
+    with pytest.raises(UpdateError, match="офіційному"):
         up.parse_release(data)
 
 
 def test_parse_release_needs_a_checksum():
     data = release_json(make_zip())
     del data["assets"][0]["digest"]
-    with pytest.raises(UpdateError, match="checksum"):
+    with pytest.raises(UpdateError, match="контрольн"):
         up.parse_release(data)
     data["assets"].append({"name": "SHA256SUMS.txt", "browser_download_url": SUMS_URL, "size": 100})
     assert up.parse_release(data).sums_url == SUMS_URL
@@ -137,7 +137,7 @@ def test_download_resumes_after_interruption(tmp_path):
         start = int(headers["Range"].split("=")[1].rstrip("-"))
         return Resp(data[start:], status=206)
 
-    with pytest.raises(UpdateError, match="interrupted"):
+    with pytest.raises(UpdateError, match="перервалося"):
         up.download(rel, tmp_path, opener=flaky)
     assert (tmp_path / (NAME + ".part")).stat().st_size == len(data) // 2
     path = up.download(rel, tmp_path, opener=flaky)
@@ -149,7 +149,7 @@ def test_download_rejects_tampered_file(tmp_path):
     data = make_zip()
     rel = up.parse_release(release_json(data))
     tampered = data[:-1] + bytes([data[-1] ^ 1])
-    with pytest.raises(UpdateError, match="verification"):
+    with pytest.raises(UpdateError, match="перевірку"):
         up.download(rel, tmp_path, opener=lambda *a, **k: Resp(tampered))
     assert not list(tmp_path.iterdir())
 
@@ -158,7 +158,7 @@ def test_download_rejects_disagreeing_checksums(tmp_path):
     data = make_zip()
     rel = Release("9.0.0", TAG, "", None, URL, len(data), sha(data), SUMS_URL)
     sums = f"{'0' * 64}  {NAME}\n".encode()
-    with pytest.raises(UpdateError, match="disagree"):
+    with pytest.raises(UpdateError, match="не збігаються"):
         up.download(rel, tmp_path, opener=lambda url, *a, **k: Resp(sums if url == SUMS_URL else data))
 
 
@@ -168,7 +168,7 @@ def test_download_offline(tmp_path):
     def offline(*a, **k):
         raise OSError("no route")
 
-    with pytest.raises(UpdateError, match="interrupted"):
+    with pytest.raises(UpdateError, match="перервалося"):
         up.download(rel, tmp_path, opener=offline)
 
 
@@ -176,7 +176,7 @@ def test_fetch_latest_offline():
     def offline(*a, **k):
         raise OSError("no route")
 
-    with pytest.raises(UpdateError, match="internet"):
+    with pytest.raises(UpdateError, match="інтернет"):
         up.fetch_latest(opener=offline)
 
 
@@ -205,7 +205,7 @@ def test_safe_extract_ok(tmp_path):
     ],
 )
 def test_safe_extract_rejects_unsafe_paths(tmp_path, bad):
-    with pytest.raises(UpdateError, match="Unsafe"):
+    with pytest.raises(UpdateError, match="Небезпечний"):
         up.safe_extract(write(tmp_path, make_zip(extra={bad: b"x"})), tmp_path / "out", "9.0.0")
     assert not (tmp_path / "evil.txt").exists()
 
@@ -216,23 +216,23 @@ def test_safe_extract_rejects_symlinks(tmp_path):
         info = zipfile.ZipInfo("MediaRemote/link")
         info.external_attr = 0o120777 << 16
         zf.writestr(info, "/etc/passwd")
-    with pytest.raises(UpdateError, match="Unsafe"):
+    with pytest.raises(UpdateError, match="Небезпечний"):
         up.safe_extract(write(tmp_path, buf.getvalue()), tmp_path / "out", "9.0.0")
 
 
 def test_safe_extract_checks_version_and_completeness(tmp_path):
-    with pytest.raises(UpdateError, match="announced version"):
+    with pytest.raises(UpdateError, match="іншу версію"):
         up.safe_extract(write(tmp_path, make_zip(version="8.0.0")), tmp_path / "out", "9.0.0")
     missing = "MediaRemote/backend/media_remote/static/index.html"
-    with pytest.raises(UpdateError, match="incomplete"):
+    with pytest.raises(UpdateError, match="неповний"):
         up.safe_extract(write(tmp_path, make_zip(drop=missing)), tmp_path / "out", "9.0.0")
-    with pytest.raises(UpdateError, match="not a valid ZIP"):
+    with pytest.raises(UpdateError, match="пошкоджений"):
         up.safe_extract(write(tmp_path, b"not a zip"), tmp_path / "out", "9.0.0")
 
 
 def test_safe_extract_limits(tmp_path, monkeypatch):
     monkeypatch.setattr(up, "MAX_FILES", 3)
-    with pytest.raises(UpdateError, match="too many"):
+    with pytest.raises(UpdateError, match="забагато"):
         up.safe_extract(write(tmp_path, make_zip()), tmp_path / "out", "9.0.0")
 
 

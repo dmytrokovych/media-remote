@@ -119,3 +119,110 @@ def test_failed_update_rolls_back(install):
     assert '"1.0.0"' in (root / "backend/media_remote/__init__.py").read_text()
     result = json.loads((home / "update-result.json").read_text())
     assert result["status"] == "rolled_back" and "1.0.0" in result["message"]
+
+
+# --- upgrade from v1.1.0 ---------------------------------------------------------------------
+# v1.1.0 installs 1.2.0 with its *own* updater: these are unmodified copies of its code.
+
+LEGACY = Path(__file__).resolve().parent / "legacy_v1_1_0"
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def load_legacy_updater():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "legacy_v1_1_0", LEGACY / "__init__.py", submodule_search_locations=[str(LEGACY)]
+    )
+    pkg = importlib.util.module_from_spec(spec)
+    sys.modules["legacy_v1_1_0"] = pkg
+    spec.loader.exec_module(pkg)
+    import importlib
+
+    return importlib.import_module("legacy_v1_1_0.updater")
+
+
+def release_zip(tmp_path: Path) -> Path:
+    if not (PKG / "static/index.html").exists():
+        pytest.skip("frontend not built (npm run build)")
+    sys.path.insert(0, str(ROOT / "scripts"))
+    try:
+        import build_dashboard
+        import build_release
+    finally:
+        sys.path.remove(str(ROOT / "scripts"))
+    if not (PKG / "home/index.html").exists():
+        build_dashboard.build()
+    dest = tmp_path / "release.zip"
+    build_release.write_zip(dest, build_release.package_files())
+    return dest
+
+
+def test_release_package_passes_v110_checks(tmp_path):
+    from media_remote import __version__
+
+    legacy = load_legacy_updater()
+    zip_path = release_zip(tmp_path)
+    assert zip_path.stat().st_size <= legacy.MAX_ZIP_BYTES
+    top = legacy.safe_extract(zip_path, tmp_path / "staging", __version__)
+    assert (top / "backend/media_remote/home/index.html").is_file()
+    assert (top / "backend/media_remote/static/index.html").is_file()
+    # unchanged dependencies: v1.1.0's helper will not need to run pip during the upgrade
+    assert (top / "backend/requirements.txt").read_bytes().replace(b"\r\n", b"\n") == (
+        LEGACY / "requirements.txt"
+    ).read_bytes().replace(b"\r\n", b"\n")
+
+
+def test_upgrade_from_v110_with_its_own_helper(tmp_path, monkeypatch):
+    from media_remote import __version__
+
+    legacy = load_legacy_updater()
+    zip_path = release_zip(tmp_path)
+    root = tmp_path / "MediaRemote"
+    home = tmp_path / "home"
+    make_tree(root, "1.1.0")
+    port = free_port()
+    env = {**__import__("os").environ, "PYTHONPATH": str(root / "backend"), "MEDIA_REMOTE_HOME": str(home)}
+    old = subprocess.Popen(
+        [sys.executable, "-m", "media_remote", "--background", "--port", str(port), "--dummy"], cwd=root, env=env
+    )
+    threading.Thread(target=old.wait, daemon=True).start()
+    assert wait_version(port, "1.1.0")
+    token = json.loads((home / "config.json").read_text())["token"]
+    try:
+        work = root / ".update"
+        staging = legacy.safe_extract(zip_path, work / "staging", __version__)
+        shutil.copy(LEGACY / "apply_update.py", work / "apply_update.py")
+        args = [
+            sys.executable, "-I", str(work / "apply_update.py"),
+            "--root", str(root), "--staging", str(staging), "--pid", str(old.pid),
+            "--python", sys.executable, "--pythonw", sys.executable, "--port", str(port),
+            "--from-version", "1.1.0", "--to-version", __version__,
+            # what v1.1.0's UpdateManager passes: its own restart arguments
+            "--start-args", json.dumps(["--background", "--port", str(port), "--dummy"]),
+            "--result", str(home / "update-result.json"), "--log", str(work / "update.log"),
+        ]  # fmt: skip
+        helper = subprocess.Popen(args, cwd=work, env=env)
+        shutdown(port, token)
+        assert helper.wait(120) == 0, (work / "update.log").read_text()
+        assert health(port) == __version__
+        result = json.loads((home / "update-result.json").read_text())
+        assert result["status"] == "success" and result["to"] == __version__
+        assert json.loads((home / "config.json").read_text())["token"] == token  # pairing preserved
+        # the new version installed the desktop home screen into its stable folder
+        assert (home / "home/index.html").is_file()
+        assert f'"port": {port}' in (home / "home/local-config.js").read_text()
+        assert not (work / "applying.json").exists()
+    finally:
+        with contextlib.suppress(Exception):
+            shutdown(port, json.loads((home / "config.json").read_text())["token"])
+        time.sleep(0.5)
+
+
+def test_new_helper_removes_its_marker(install):
+    root, home, port, old, token = install
+    make_tree(root / ".update/staging/MediaRemote", "2.0.0")
+    helper = run_helper(root, home, port, old.pid, "2.0.0")
+    shutdown(port, token)
+    assert helper.wait(120) == 0
+    assert not (root / ".update/applying.json").exists()

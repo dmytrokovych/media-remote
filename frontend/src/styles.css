@@ -1,13 +1,47 @@
+/* Montserrat (SIL Open Font License, see fonts/OFL-Montserrat.txt), bundled: no remote fonts. */
+@font-face {
+  font-family: 'Montserrat';
+  font-weight: 500;
+  font-display: swap;
+  src: url('./fonts/montserrat-cyrillic-500-normal.woff2') format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Montserrat';
+  font-weight: 500;
+  font-display: swap;
+  src: url('./fonts/montserrat-latin-500-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212;
+}
+@font-face {
+  font-family: 'Montserrat';
+  font-weight: 600 700;
+  font-display: swap;
+  src: url('./fonts/montserrat-cyrillic-600-normal.woff2') format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Montserrat';
+  font-weight: 600 700;
+  font-display: swap;
+  src: url('./fonts/montserrat-latin-600-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212;
+}
+
 :root {
-  --bg: #0a0a0c;
-  --surface: #131317;
-  --surface-2: #1c1c22;
-  --surface-3: #2a2a32;
-  --line: rgba(255, 255, 255, 0.06);
-  --text: #f4f4f6;
-  --text-dim: #c8c8d0;
-  --muted: #8a8a96;
-  --accent: #f4f4f6;
+  /* Charcoal + warm amber, matching the desktop home screen. */
+  --bg: #0d0d10;
+  --surface: #16161b;
+  --surface-2: #1f1f25;
+  --surface-3: #2c2a2c;
+  --line: rgba(255, 255, 255, 0.07);
+  --text: #f6f2ec;
+  --text-dim: #d6cfc5;
+  --muted: #9c958b;
+  --accent: #f2a65a;
+  --accent-2: #e8893c;
+  --accent-ink: #1d1208;
+  --accent-soft: rgba(242, 166, 90, 0.14);
   --ok: #34d399;
   --warn: #fbbf24;
   --bad: #f87171;
@@ -15,7 +49,8 @@
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   color-scheme: dark;
-  font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Montserrat', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-weight: 500;
   font-size: 16px;
   line-height: 1.35;
   color: var(--text);
@@ -37,6 +72,18 @@ body,
   overflow: hidden;
   overscroll-behavior: none;
   background: var(--bg);
+}
+
+body {
+  /* static warm glow, like the desktop home screen (no blur, no animation) */
+  background:
+    radial-gradient(120% 45% at 85% 105%, rgba(236, 128, 52, 0.16), transparent 70%),
+    radial-gradient(90% 35% at 0% -5%, rgba(150, 58, 28, 0.14), transparent 70%),
+    var(--bg);
+}
+
+#root {
+  background: transparent;
 }
 
 body {
@@ -200,7 +247,7 @@ h2 {
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: var(--ok);
+  background: var(--accent);
   box-shadow: 0 0 0 3px var(--surface);
 }
 
@@ -249,7 +296,7 @@ h2 {
 .icon-btn:focus-visible,
 .tab:focus-visible,
 .volume-slider:focus-visible {
-  outline: 2px solid rgba(255, 255, 255, 0.6);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -259,12 +306,13 @@ h2 {
 }
 
 .btn.primary {
-  background: var(--accent);
-  color: #0a0a0c;
+  background: linear-gradient(180deg, #f6b46d, var(--accent-2));
+  color: var(--accent-ink);
+  box-shadow: 0 8px 22px rgba(232, 137, 60, 0.25);
 }
 
 .btn.primary:active {
-  background: #d6d6dc;
+  background: linear-gradient(180deg, #e9a45d, #d77a30);
 }
 
 .btn.wide {
@@ -332,15 +380,15 @@ h2 {
 .round.play {
   width: clamp(100px, 16dvh, 150px);
   height: clamp(100px, 16dvh, 150px);
-  background: radial-gradient(circle at 50% 28%, #ffffff, #dcdce2);
-  color: #0a0a0c;
+  background: radial-gradient(circle at 50% 28%, #ffc98a, var(--accent-2) 78%);
+  color: var(--accent-ink);
   box-shadow:
-    0 14px 44px rgba(255, 255, 255, 0.1),
-    inset 0 -5px 12px rgba(0, 0, 0, 0.1);
+    0 14px 44px rgba(232, 137, 60, 0.28),
+    inset 0 -5px 12px rgba(0, 0, 0, 0.14);
 }
 
 .round.play:active {
-  background: radial-gradient(circle at 50% 28%, #ececf0, #c4c4cc);
+  background: radial-gradient(circle at 50% 28%, #f0b878, #cf7630 78%);
 }
 
 .secondary-row {
@@ -397,7 +445,7 @@ h2 {
 .volume-fill {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, #d4d4db, #ffffff);
+  background: linear-gradient(90deg, #c46a2c, #f6b46d);
   transform-origin: left center;
   transition: transform 0.18s ease-out;
 }
@@ -417,9 +465,9 @@ h2 {
   justify-content: space-between;
   height: 100%;
   padding: 0 20px;
-  color: #fff;
+  color: #fff8ef;
   font-weight: 600;
-  mix-blend-mode: difference;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
   pointer-events: none;
 }
 
@@ -502,7 +550,7 @@ h2 {
   width: 88px;
   height: 88px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.24), transparent 68%);
+  background: radial-gradient(circle, rgba(242, 166, 90, 0.3), transparent 68%);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.18s;
@@ -526,7 +574,7 @@ h2 {
 
 .pad-btn.kb.active {
   background: var(--accent);
-  color: #0a0a0c;
+  color: var(--accent-ink);
 }
 
 .keyboard-panel {
@@ -584,7 +632,7 @@ h2 {
 
 .key.accent {
   background: var(--accent);
-  color: #0a0a0c;
+  color: var(--accent-ink);
 }
 
 /* ---------- web ---------- */
@@ -643,6 +691,7 @@ h2 {
 .url-actions {
   display: flex;
   gap: 10px;
+  white-space: nowrap;
 }
 
 .tiles {
@@ -776,13 +825,15 @@ h2 {
 }
 
 .tab.active {
-  background: var(--surface-2);
-  color: var(--text);
+  background: var(--accent-soft);
+  color: #ffd7ae;
+  box-shadow: inset 0 0 0 1px rgba(242, 166, 90, 0.35);
 }
 
 /* ---------- toast & sheet ---------- */
 
 .toast {
+  border: 1px solid rgba(242, 166, 90, 0.35);
   position: fixed;
   left: 50%;
   bottom: calc(96px + var(--safe-bottom));
@@ -790,8 +841,8 @@ h2 {
   max-width: calc(100vw - 48px);
   padding: 12px 18px;
   border-radius: 16px;
-  background: var(--text);
-  color: #0a0a0c;
+  background: #2a2119;
+  color: #ffe6cc;
   font-size: 14px;
   font-weight: 600;
   text-align: center;
@@ -898,7 +949,7 @@ h2 {
 
 .choice button.active {
   background: var(--accent);
-  color: #0a0a0c;
+  color: var(--accent-ink);
 }
 
 .update-panel {
@@ -1015,7 +1066,9 @@ h2 {
   height: 76px;
   margin-bottom: 8px;
   border-radius: 24px;
-  background: var(--surface-2);
+  border: 1px solid rgba(242, 166, 90, 0.35);
+  background: linear-gradient(180deg, #3a2a1e, #24190f);
+  color: #ffd7ae;
 }
 
 .pair h1 {
@@ -1046,7 +1099,7 @@ h2 {
 }
 
 .pin-input:focus {
-  border-color: rgba(255, 255, 255, 0.3);
+  border-color: var(--accent);
 }
 
 .pair-error {
@@ -1074,4 +1127,90 @@ h2 {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* ---------- home screen shortcuts ---------- */
+
+.home-row {
+  display: flex;
+  gap: 10px;
+}
+
+.home-btn {
+  min-width: 0;
+  padding: 0 12px;
+  white-space: nowrap;
+  font-size: 15px;
+  min-height: clamp(56px, 8dvh, 68px);
+  border: 1px solid rgba(242, 166, 90, 0.45);
+  background: linear-gradient(180deg, #3a2a1e, #24190f);
+  color: #ffe3c4;
+  font-size: 16px;
+  box-shadow: 0 0 22px rgba(242, 140, 60, 0.18);
+}
+
+.home-btn:active {
+  background: linear-gradient(180deg, #4a3524, #2d1f13);
+}
+
+.home-btn svg {
+  color: var(--accent);
+}
+
+.square.shortcut {
+  width: clamp(56px, 8dvh, 68px);
+  height: clamp(56px, 8dvh, 68px);
+  min-height: 0;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text-dim);
+}
+
+/* ---------- install onboarding ---------- */
+
+.install-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.install-hero img {
+  border-radius: 18px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+
+.install-text,
+.install-note {
+  margin: 0;
+  color: var(--text-dim);
+  text-align: center;
+}
+
+.install-note {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.install-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 14px 16px 14px 36px;
+  border-radius: 18px;
+  background: var(--surface-2);
+  color: var(--text);
+  line-height: 1.45;
+}
+
+.install-steps b {
+  color: #ffd7ae;
+  font-weight: 600;
+}
+
+.inline-icon {
+  vertical-align: -3px;
+  color: var(--accent);
 }

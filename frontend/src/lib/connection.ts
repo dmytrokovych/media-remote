@@ -12,6 +12,8 @@ export interface UpdateInfo {
   checked_at: string | null
   can_install: boolean
   blocked_reason: string | null
+  /** Installs new versions by itself when the remote is idle (1.2.0+). */
+  auto?: boolean
   last_result: { status: 'success' | 'rolled_back' | 'failed'; from: string; to: string; message?: string } | null
 }
 

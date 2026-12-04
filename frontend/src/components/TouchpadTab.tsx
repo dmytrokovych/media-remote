@@ -16,18 +16,18 @@ export function TouchpadTab() {
       <Touchpad />
       {keyboard && <KeyboardPanel />}
       <div className="pad-buttons">
-        <Btn label="Left click" className="pad-btn" onPress={() => click('left')}>
-          Left
+        <Btn label="Ліва кнопка" className="pad-btn" onPress={() => click('left')}>
+          Ліва
         </Btn>
         <Btn
-          label={keyboard ? 'Hide keyboard' : 'Show keyboard'}
+          label={keyboard ? 'Сховати клавіатуру' : 'Показати клавіатуру'}
           className={`pad-btn kb ${keyboard ? 'active' : ''}`}
           onPress={() => setKeyboard((k) => !k)}
         >
           <KeyboardIcon />
         </Btn>
-        <Btn label="Right click" className="pad-btn" onPress={() => click('right')}>
-          Right
+        <Btn label="Права кнопка" className="pad-btn" onPress={() => click('right')}>
+          Права
         </Btn>
       </div>
     </div>

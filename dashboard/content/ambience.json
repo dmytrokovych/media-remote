@@ -1,0 +1,47 @@
+{
+  "_comment": "Екран «Атмосфера»: 6 плиток 3 × 2. Довгі відео без розмов. Порядок у списку = порядок на екрані.",
+  "tiles": [
+    {
+      "id": "fireplace",
+      "name": "Камін із потріскуванням дров",
+      "url": "https://www.youtube.com/watch?v=L_LUpnjgPso",
+      "image": "ambience/fireplace.jpg",
+      "source": "Fireplace Atmosphere, «Fireplace Ambience – Cozy Fire» (10 год)"
+    },
+    {
+      "id": "christmas-fireplace",
+      "name": "Різдвяний камін",
+      "url": "https://www.youtube.com/watch?v=mpfQE5OXVuk",
+      "image": "ambience/christmas-fireplace.jpg",
+      "source": "Only Fire, «Christmas Fireplace 4K (NO Music)» (12 год)"
+    },
+    {
+      "id": "winter-cafe",
+      "name": "Затишне зимове кафе",
+      "url": "https://www.youtube.com/watch?v=NW5-QMnF6PY",
+      "image": "ambience/winter-cafe.jpg",
+      "source": "Coffee Shop Ambience, «Snow Night on Window at Coffee Shop» (3 год 49 хв)"
+    },
+    {
+      "id": "snowfall-cabin",
+      "name": "Снігопад за вікном будиночка",
+      "url": "https://www.youtube.com/watch?v=PXpERbbAvBs",
+      "image": "ambience/snowfall-cabin.jpg",
+      "source": "Sound of Winter, «Warm Winter Cabin: Crackling Fire and Gentle Snowstorm» (3 год)"
+    },
+    {
+      "id": "rainy-evening",
+      "name": "Дощовий вечір",
+      "url": "https://www.youtube.com/watch?v=qe3l1rvJMlA",
+      "image": "ambience/rainy-evening.jpg",
+      "source": "Cozy Warm Ambience, «Cozy Rain Ambience in Cozy Wooden House» (24 год)"
+    },
+    {
+      "id": "nature",
+      "name": "Спокійна природа",
+      "url": "https://www.youtube.com/watch?v=UV0mhY2Dxr0",
+      "image": "ambience/nature.jpg",
+      "source": "Relaxation Film, «Nature Relaxation Film 4K» (3 год)"
+    }
+  ]
+}

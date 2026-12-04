@@ -5,9 +5,9 @@ import { GlobeIcon, RemoteIcon, TouchpadIcon } from './Icons'
 export type Tab = 'remote' | 'touchpad' | 'web'
 
 const TABS: { id: Tab; label: string; Icon: ComponentType<{ size?: number }> }[] = [
-  { id: 'remote', label: 'Remote', Icon: RemoteIcon },
-  { id: 'touchpad', label: 'Touchpad', Icon: TouchpadIcon },
-  { id: 'web', label: 'Web', Icon: GlobeIcon },
+  { id: 'remote', label: 'Пульт', Icon: RemoteIcon },
+  { id: 'touchpad', label: 'Тачпад', Icon: TouchpadIcon },
+  { id: 'web', label: 'Посилання', Icon: GlobeIcon },
 ]
 
 export function TabBar({ tab, onChange }: { tab: Tab; onChange: (tab: Tab) => void }) {

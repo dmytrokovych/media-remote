@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { InstallSheet } from './components/InstallSheet'
 import { PairScreen } from './components/PairScreen'
 import { RemoteTab } from './components/RemoteTab'
 import { SettingsSheet } from './components/SettingsSheet'
@@ -9,11 +10,33 @@ import { TouchpadTab } from './components/TouchpadTab'
 import { WebTab } from './components/WebTab'
 import { Connection } from './lib/connection'
 import { createRemote, RemoteContext } from './lib/remote'
+import { shouldOfferInstall } from './lib/install'
 import { getToken, setToken, takeTokenFromHash } from './lib/storage'
 import { showToast, useToastMessage } from './lib/toast'
 import { extractUrl } from './lib/url'
 
 const TAB_KEY = 'mr.tab'
+const UPDATED_KEY = 'mr.updated'
+
+/** After the PC was updated, reload once to get the new interface; the pairing is kept in localStorage. */
+function reloadForNewVersion(version: string) {
+  try {
+    sessionStorage.setItem(UPDATED_KEY, version)
+  } catch {
+    // ignore
+  }
+  location.reload()
+}
+
+function takeUpdatedVersion(): string | null {
+  try {
+    const v = sessionStorage.getItem(UPDATED_KEY)
+    sessionStorage.removeItem(UPDATED_KEY)
+    return v
+  } catch {
+    return null
+  }
+}
 
 /** Optional hand-over from share/automation apps: /?url=… or /?text=… */
 function takeSharedUrl(): string {
@@ -51,15 +74,16 @@ function Main({ token, onUnpair }: { token: string; onUnpair: (message: string |
   const [sharedUrl] = useState(takeSharedUrl)
   const [tab, setTab] = useState<Tab>(() => (sharedUrl ? 'web' : ((localStorage.getItem(TAB_KEY) as Tab) ?? 'remote')))
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [installOpen, setInstallOpen] = useState(shouldOfferInstall)
   const toast = useToastMessage()
   const lostPairing = useCallback(
-    () => onUnpair('This PC no longer recognises this phone. Pair again.'),
+    () => onUnpair('Комп’ютер більше не розпізнає цей телефон. Підключіться знову.'),
     [onUnpair],
   )
 
   const connection = useMemo(() => new Connection(token, {
         onServerError: showToast,
-        onVersionChange: (v) => showToast(`Media Remote updated to ${v}`),
+        onVersionChange: reloadForNewVersion,
       }), [token])
   const remote = useMemo(() => createRemote(connection, token, showToast, lostPairing), [connection, token, lostPairing])
   const snap = useSyncExternalStore(connection.subscribe, connection.getSnapshot)
@@ -71,6 +95,10 @@ function Main({ token, onUnpair }: { token: string; onUnpair: (message: string |
   useEffect(() => {
     if (snap.status === 'unauthorized') lostPairing()
   }, [snap.status, lostPairing])
+  useEffect(() => {
+    const updated = takeUpdatedVersion()
+    if (updated) showToast(`Пульт оновлено до версії ${updated}`)
+  }, [])
 
 
   const changeTab = (next: Tab) => {
@@ -92,9 +120,25 @@ function Main({ token, onUnpair }: { token: string; onUnpair: (message: string |
           {tab === 'web' && <WebTab initialUrl={sharedUrl} />}
         </main>
         <TabBar tab={tab} onChange={changeTab} />
-        <Toast message={settingsOpen ? null : toast} />
+        <Toast message={settingsOpen || installOpen ? null : toast} />
         {settingsOpen && (
-          <SettingsSheet onClose={() => setSettingsOpen(false)} onUnpair={() => onUnpair(null)} />
+          <SettingsSheet
+            onClose={() => setSettingsOpen(false)}
+            onUnpair={() => onUnpair(null)}
+            onInstall={() => {
+              setSettingsOpen(false)
+              setInstallOpen(true)
+            }}
+          />
+        )}
+        {installOpen && (
+          <InstallSheet
+            onClose={() => setInstallOpen(false)}
+            onInstalled={() => {
+              setInstallOpen(false)
+              showToast('Пульт встановлено')
+            }}
+          />
         )}
       </div>
     </RemoteContext.Provider>

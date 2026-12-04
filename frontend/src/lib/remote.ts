@@ -23,7 +23,7 @@ export function createRemote(
       return true
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) onUnauthorized()
-      else toast(err instanceof Error ? err.message : 'Command failed')
+      else toast(err instanceof Error ? err.message : 'Не вдалося виконати команду')
       return false
     }
   }

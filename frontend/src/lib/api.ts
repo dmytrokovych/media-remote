@@ -29,11 +29,11 @@ export async function apiFetch<T = unknown>(path: string, opts: Options = {}): P
       cache: 'no-store',
     })
     if (!res.ok) {
-      let detail = res.status === 429 ? 'Too many attempts. Wait a minute.' : 'Request failed'
+      let detail = res.status === 429 ? 'Забагато спроб. Зачекайте хвилину.' : 'Не вдалося виконати запит'
       try {
         const json = await res.json()
         if (typeof json.detail === 'string') detail = json.detail
-        else if (Array.isArray(json.detail)) detail = 'Invalid input'
+        else if (Array.isArray(json.detail)) detail = 'Некоректні дані'
       } catch {
         // non-JSON error body
       }
@@ -42,7 +42,7 @@ export async function apiFetch<T = unknown>(path: string, opts: Options = {}): P
     return (await res.json()) as T
   } catch (err) {
     if (err instanceof ApiError) throw err
-    throw new ApiError(0, 'Cannot reach the PC')
+    throw new ApiError(0, 'Комп’ютер не відповідає')
   } finally {
     clearTimeout(timer)
   }
