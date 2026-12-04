@@ -163,6 +163,17 @@ class WindowsController(Controller):
         except Exception:  # pragma: no cover - depends on the host
             log.exception("COM initialisation failed; volume control will fall back to media keys")
 
+    def thread_close(self) -> None:
+        # COM objects must be released on the thread (apartment) that created them, before it uninitialises;
+        # releasing them later from another thread or at interpreter exit crashes the process.
+        self._endpoint = None
+        try:
+            import comtypes
+
+            comtypes.CoUninitialize()
+        except Exception:  # pragma: no cover - depends on the host
+            log.debug("CoUninitialize failed", exc_info=True)
+
     # -- input ---------------------------------------------------------------
     def _scan(self, vk: int) -> int:
         return self._user32.MapVirtualKeyW(vk, 0)
@@ -219,11 +230,13 @@ class WindowsController(Controller):
             self._endpoint_time = now
         return self._endpoint
 
-    def _audio_failed(self) -> None:
+    def _audio_failed(self, exc: Exception) -> None:
         self._endpoint = None
         if not self._audio_error_logged:
             self._audio_error_logged = True
-            log.exception("Core Audio unavailable; volume falls back to media keys")
+            # No exc_info: a retained traceback would keep this thread's COM objects alive in its frames,
+            # and releasing them later from another thread crashes the process.
+            log.warning("Core Audio unavailable (%r); volume falls back to media keys", exc)
 
     def get_volume(self) -> VolumeState:
         try:
@@ -231,21 +244,21 @@ class WindowsController(Controller):
             state = VolumeState(round(ep.GetMasterVolumeLevelScalar() * 100), bool(ep.GetMute()))
             self._audio_error_logged = False
             return state
-        except Exception:
-            self._audio_failed()
+        except Exception as exc:
+            self._audio_failed(exc)
             return VolumeState(0, False, supported=False)
 
     def set_volume(self, level: int) -> None:
         try:
             self._endpoint_volume().SetMasterVolumeLevelScalar(max(0, min(100, level)) / 100.0, None)
-        except Exception:
-            self._audio_failed()
+        except Exception as exc:
+            self._audio_failed(exc)
 
     def set_mute(self, muted: bool) -> None:
         try:
             self._endpoint_volume().SetMute(int(muted), None)
-        except Exception:
-            self._audio_failed()
+        except Exception as exc:
+            self._audio_failed(exc)
             self.media_key_raw("volume_mute")  # state unknown: best effort toggle
 
     def volume_step(self, up: bool) -> None:

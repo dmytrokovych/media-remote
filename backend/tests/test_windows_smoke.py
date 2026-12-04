@@ -20,6 +20,7 @@ def test_windows_controller_initialises_and_reads_volume():
     def worker():
         controller.thread_init()
         result["volume"] = controller.get_volume()  # CI runners may have no audio device: must not raise
+        controller.thread_close()  # releases COM objects on this thread; leaking them crashed the process later
 
     t = threading.Thread(target=worker)
     t.start()

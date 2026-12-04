@@ -28,6 +28,9 @@ class Controller(ABC):
     def thread_init(self) -> None:  # noqa: B027 - optional hook
         """Called once in the worker thread before any other method."""
 
+    def thread_close(self) -> None:  # noqa: B027 - optional hook
+        """Called last in the worker thread, to release per-thread resources."""
+
     @abstractmethod
     def media_key(self, key: MediaKey) -> None: ...
 

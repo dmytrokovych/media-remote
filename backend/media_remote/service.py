@@ -55,8 +55,17 @@ class RemoteService:
         loop = asyncio.get_running_loop()
         return await loop.run_in_executor(self._executor, functools.partial(fn, *args, **kwargs))
 
-    def close(self) -> None:
-        self._executor.shutdown(wait=False, cancel_futures=True)
+    def close(self, timeout: float = 5.0) -> None:
+        """Runs the controller's per-thread cleanup in the worker thread, then stops it."""
+        try:
+            done = self._executor.submit(self.controller.thread_close)
+        except RuntimeError:  # already closed
+            return
+        self._executor.shutdown(wait=False)
+        try:
+            done.result(timeout)
+        except Exception:
+            log.warning("Controller cleanup did not finish", exc_info=True)
 
     # -- state -------------------------------------------------------------
     async def volume_state(self) -> VolumeState:

@@ -8,6 +8,7 @@
 - Updates are downloaded by the PC, verified against the release's SHA-256 checksums and installed only
   after you approve them on the phone. If the new version fails to start, the previous version is restored.
 - Settings, pairing and autostart are kept across updates.
+- Fixed a possible crash on exit when no audio device is available (COM objects released on the wrong thread).
 
 ## 1.0.0
 
