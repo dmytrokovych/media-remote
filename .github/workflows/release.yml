@@ -1,10 +1,13 @@
 name: Release
 
-# Push a tag like v1.2.0 (matching backend/media_remote/__init__.py and a CHANGELOG.md section)
-# to test, build and publish the Windows package to GitHub Releases.
+# Publishes the Windows package to GitHub Releases after all checks pass. Two ways to start it:
+# - GitHub web UI: Actions -> Release -> Run workflow (branch main). Tags the commit as v<__version__>.
+# - Push a tag like v1.2.0 that matches backend/media_remote/__init__.py.
+# Either way, bump __version__ and add a CHANGELOG.md section first.
 on:
   push:
     tags: ["v*.*.*"]
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -15,6 +18,7 @@ concurrency:
 
 jobs:
   test:
+    if: github.ref_type == 'tag' || github.ref == 'refs/heads/main'
     uses: ./.github/workflows/ci.yml
 
   publish:
@@ -29,14 +33,27 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+      - name: Choose tag
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            TAG="$GITHUB_REF_NAME"
+          else
+            TAG="v$(PYTHONPATH=backend python -c 'import media_remote; print(media_remote.__version__)')"
+            if git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null; then
+              echo "::error::$TAG is already released. Bump __version__ in backend/media_remote/__init__.py first."
+              exit 1
+            fi
+          fi
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
       - name: Build package
-        run: python scripts/build_release.py --tag "$GITHUB_REF_NAME"
+        run: python scripts/build_release.py --tag "$TAG"
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" \
+          gh release create "$TAG" \
             dist/MediaRemote-*-windows.zip dist/MediaRemote-windows.zip dist/SHA256SUMS.txt \
-            --title "Media Remote ${GITHUB_REF_NAME#v}" \
+            --target "$GITHUB_SHA" \
+            --title "Media Remote ${TAG#v}" \
             --notes-file dist/release-notes.md \
-            --verify-tag --latest
+            --latest

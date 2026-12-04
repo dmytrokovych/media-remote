@@ -133,9 +133,10 @@ python scripts/build_release.py
 ```
 
 **Releasing**: bump `__version__` in `backend/media_remote/__init__.py`, add a `## x.y.z` section to
-`CHANGELOG.md`, push to `main`, then `git tag vX.Y.Z && git push origin vX.Y.Z`. The *Release* workflow runs
-all checks (Linux and Windows), builds the ZIPs and checksums and publishes the GitHub Release. Installed
-copies then offer the update. CI runs on every push and pull request.
+`CHANGELOG.md` and push to `main`. Then either click **Actions → Release → Run workflow** (branch `main`) on
+GitHub, or push a matching tag (`git tag vX.Y.Z && git push origin vX.Y.Z`). The *Release* workflow runs all
+checks (Linux and Windows), tags the commit, builds the ZIPs and checksums and publishes the GitHub Release.
+Installed copies then offer the update. CI runs on every push and pull request.
 
 Dependencies are pinned to versions tested together. FastAPI stays below 0.142, which added a hard
 OpenTelemetry dependency.
