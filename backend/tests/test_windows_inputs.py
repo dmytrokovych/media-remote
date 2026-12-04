@@ -47,3 +47,31 @@ def test_key_whitelist():
     assert is_valid_key("enter") and is_valid_key("f") and is_valid_key("5")
     for bad in ["win", "lwin", "F", "ctrl", "f4", "é", "", "ab"]:
         assert not is_valid_key(bad)
+
+
+def test_audio_failure_log_does_not_retain_com_objects(caplog):
+    # A log record holding the exception keeps its traceback's frames (and their COM objects) alive
+    # past the worker thread; releasing them later crashed the Windows test run.
+    import gc
+    import weakref
+
+    class FakeCom:
+        pass
+
+    ctrl = w.WindowsController.__new__(w.WindowsController)
+    ctrl._endpoint, ctrl._endpoint_time, ctrl._audio_error_logged = None, 0.0, False
+    refs = []
+
+    def failing_endpoint():
+        com = FakeCom()
+        refs.append(weakref.ref(com))
+        raise OSError("no audio device")
+
+    ctrl._endpoint_volume = failing_endpoint
+    with caplog.at_level("DEBUG"):
+        assert ctrl.get_volume().supported is False
+    gc.collect()
+    assert caplog.records and refs[0]() is None
+    assert all(
+        r.exc_info is None and all(isinstance(a, (str, int, float)) for a in r.args or ()) for r in caplog.records
+    )

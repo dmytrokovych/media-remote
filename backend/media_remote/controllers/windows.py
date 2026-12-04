@@ -234,9 +234,10 @@ class WindowsController(Controller):
         self._endpoint = None
         if not self._audio_error_logged:
             self._audio_error_logged = True
-            # No exc_info: a retained traceback would keep this thread's COM objects alive in its frames,
-            # and releasing them later from another thread crashes the process.
-            log.warning("Core Audio unavailable (%r); volume falls back to media keys", exc)
+            # Log text only: a record holding the exception (exc_info or as an argument) keeps its traceback,
+            # whose frames keep this thread's COM objects alive; releasing them later from another thread
+            # crashes the process.
+            log.warning("Core Audio unavailable (%s); volume falls back to media keys", repr(exc))
 
     def get_volume(self) -> VolumeState:
         try:
