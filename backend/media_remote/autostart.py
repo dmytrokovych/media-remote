@@ -138,12 +138,16 @@ def read_run_value(value_name: str = VALUE_NAME) -> str | None:
 def write_run_value(command: str | None, value_name: str = VALUE_NAME) -> None:
     import winreg
 
-    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as key:
-        if command is None:
-            with contextlib.suppress(FileNotFoundError):
-                winreg.DeleteValue(key, value_name)
-        else:
-            winreg.SetValueEx(key, value_name, 0, winreg.REG_SZ, command)
+    if command is None:
+        with (
+            contextlib.suppress(FileNotFoundError),
+            winreg.OpenKey(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as key,
+        ):
+            winreg.DeleteValue(key, value_name)
+        return
+    # CreateKeyEx also opens the key, and creates it on a fresh profile where it does not exist yet.
+    with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, RUN_KEY, 0, winreg.KEY_SET_VALUE) as key:
+        winreg.SetValueEx(key, value_name, 0, winreg.REG_SZ, command)
 
 
 def set_autostart(enabled: bool) -> str:
