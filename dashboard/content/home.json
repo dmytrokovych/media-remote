@@ -1,39 +1,64 @@
 {
-  "_comment": "Домашній екран. Порядок у списку = порядок на екрані. image — шлях у dashboard/images.",
+  "_comment": "Домашній екран. Порядок у списку = порядок на екрані. image — шлях у dashboard/images. Мультфільми відкриваються всередині плейлиста: наступна серія вмикається сама.",
   "services": [
-    { "id": "youtube", "name": "YouTube", "url": "https://www.youtube.com/", "logo": "logos/youtube.svg", "theme": "youtube" },
-    { "id": "netflix", "name": "Netflix", "url": "https://www.netflix.com/browse", "logo": "logos/netflix.svg", "theme": "netflix" },
-    { "id": "hbomax", "name": "HBO Max", "url": "https://play.hbomax.com/", "logo": "logos/hbomax.svg", "theme": "hbomax" },
-    { "id": "kyivstar", "name": "Kyivstar TV", "url": "https://tv.kyivstar.ua/", "logo": "logos/kyivstar.svg", "theme": "kyivstar", "badge": "ТБ" }
+    {
+      "id": "youtube",
+      "name": "YouTube",
+      "url": "https://www.youtube.com/",
+      "logo": "logos/youtube.svg",
+      "theme": "youtube"
+    },
+    {
+      "id": "netflix",
+      "name": "Netflix",
+      "url": "https://www.netflix.com/browse",
+      "logo": "logos/netflix.svg",
+      "theme": "netflix"
+    },
+    {
+      "id": "hbomax",
+      "name": "HBO Max",
+      "url": "https://play.hbomax.com/",
+      "logo": "logos/hbomax.svg",
+      "theme": "hbomax"
+    },
+    {
+      "id": "kyivstar",
+      "name": "Kyivstar TV",
+      "url": "https://tv.kyivstar.ua/",
+      "logo": "logos/kyivstar.svg",
+      "theme": "kyivstar",
+      "badge": "ТБ"
+    }
   ],
   "kids": [
     {
       "id": "bing",
       "name": "Bing польською",
-      "url": "https://www.youtube.com/watch?v=5PdHu8ZOizw&list=PLQz79qyZVFBLRBHF2Qw0Sqjl5JJTpADju",
+      "url": "https://www.youtube.com/watch?v=eb8PsSPp0dE&list=PLQz79qyZVFBKXrqRvaW5pis3r-tCFVBwn",
       "image": "kids/bing.jpg",
-      "source": "Bing Polski - Kanał Oficjalny, плейлист «Bing: Całe Odcinki - Kompilacje»"
+      "source": "Bing Polski - Kanał Oficjalny (@BingPolski), плейлист «Bing: Całe Odcinki» (104 окремі серії по ~7 хв)"
     },
     {
       "id": "gecko",
-      "name": "Gecko’s Garage польською",
+      "name": "Warsztat Gekona польською",
       "url": "https://www.youtube.com/watch?v=pbIdyr10cT0&list=PLeEW0l7Yrerc3yIdb-E87MJwH6o68P0mh",
       "image": "kids/gecko.jpg",
       "source": "Warsztat Gekona - Bajka o pojazdach po polsku, плейлист «Zbiór bajek dla dzieci | WSZYSTKIE Odcinki»"
     },
     {
-      "id": "bluey",
-      "name": "Bluey польською",
-      "url": "https://www.youtube.com/watch?v=-4gid0zPUC4",
-      "image": "kids/bluey.jpg",
-      "source": "Blue - Oficjalny Polski Kanał, «Najlepsze Odcinki Seria 1 i Seria 2» (1 год 16 хв). Тимчасово."
+      "id": "traktorets",
+      "name": "Тракторець-молодець",
+      "url": "https://www.youtube.com/watch?v=BxbNdErl_Tw&list=PLWDVZJbMQT-YkW_eOnMV96xfD5epNZgSH",
+      "image": "kids/traktorets.jpg",
+      "source": "Казкарик (@traktorec-molodec), офіційний канал мультфільму, плейлист «Тракторець молодець українською, всі серії підряд» (10 відео)"
     },
     {
-      "id": "thomas",
-      "name": "Thomas & Friends польською",
-      "url": "https://www.youtube.com/watch?v=pdUUhVivo5A",
-      "image": "kids/thomas.jpg",
-      "source": "Tomek i przyjaciele (@tomekiprzyjacielepolska), «Co odnalazł Tomek?» (1 год 3 хв). Тимчасово."
+      "id": "psi-patrol",
+      "name": "Psi Patrol польською",
+      "url": "https://www.youtube.com/watch?v=58DqRI6fxZw&list=PLHlHwflVMrtQi6kSfDFB4prPR11xZjwdZ",
+      "image": "kids/psi-patrol.jpg",
+      "source": "Psi Patrol Polski - Kanał Oficjalny (@PAWPatrolPolski), плейлист «Psi Patrol: Pełne Odcinki» (6 повних серій)"
     }
   ]
 }

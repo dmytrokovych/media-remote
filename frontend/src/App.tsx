@@ -99,7 +99,7 @@ function Main({ token, onUnpair }: { token: string; onUnpair: (message: string |
     const updated = takeUpdatedVersion()
     if (updated) showToast(`Пульт оновлено до версії ${updated}`)
   }, [])
-
+  const closeSettings = useCallback(() => setSettingsOpen(false), [])
 
   const changeTab = (next: Tab) => {
     setTab(next)
@@ -113,17 +113,20 @@ function Main({ token, onUnpair }: { token: string; onUnpair: (message: string |
   return (
     <RemoteContext.Provider value={remote}>
       <div className={`app status-${snap.status}`}>
-        <StatusBar onSettings={() => setSettingsOpen(true)} />
-        <main className="content">
-          {tab === 'remote' && <RemoteTab />}
-          {tab === 'touchpad' && <TouchpadTab />}
-          {tab === 'web' && <WebTab initialUrl={sharedUrl} />}
-        </main>
-        <TabBar tab={tab} onChange={changeTab} />
+        {/* While a sheet is open the remote behind it cannot be touched or focused. */}
+        <div className="app-layer" inert={settingsOpen || installOpen}>
+          <StatusBar onSettings={() => setSettingsOpen(true)} />
+          <main className="content">
+            {tab === 'remote' && <RemoteTab />}
+            {tab === 'touchpad' && <TouchpadTab />}
+            {tab === 'web' && <WebTab initialUrl={sharedUrl} />}
+          </main>
+          <TabBar tab={tab} onChange={changeTab} />
+        </div>
         <Toast message={settingsOpen || installOpen ? null : toast} />
         {settingsOpen && (
           <SettingsSheet
-            onClose={() => setSettingsOpen(false)}
+            onClose={closeSettings}
             onUnpair={() => onUnpair(null)}
             onInstall={() => {
               setSettingsOpen(false)

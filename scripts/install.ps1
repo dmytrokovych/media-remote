@@ -94,5 +94,6 @@ if ($LASTEXITCODE -eq 0 -and $homeUrl) {
     Write-Host 'Щоб домашній екран відкривався і тоді, коли ви самі запускаєте Chrome (один раз):'
     Write-Host '  Chrome -> Налаштування -> Під час запуску -> Відкривати певну сторінку або набір сторінок -> Додати нову сторінку:'
     Write-Host "  $homeUrl" -ForegroundColor Cyan
+    Write-Host '  Зайва копія домашнього екрана після входу у Windows закривається сама (див. README).'
 }
 Write-Host ''

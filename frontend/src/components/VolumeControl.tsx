@@ -4,7 +4,11 @@ import { useRemote, useSnapshot } from '../lib/remote'
 import { Btn } from './Btn'
 import { MuteIcon, VolumeIcon } from './Icons'
 
-const SEND_INTERVAL = 60
+/** While dragging, at most one WebSocket message per interval (plus a final one on release). */
+export const SEND_INTERVAL = 60
+/** A tap on the track (no drag) changes the volume by this step toward the tap, never jumps to it. */
+export const TAP_STEP = 5
+const DRAG_THRESHOLD = 6
 
 const clamp = (v: number) => Math.max(0, Math.min(100, Math.round(v)))
 
@@ -12,8 +16,9 @@ export function VolumeControl() {
   const remote = useRemote()
   const snap = useSnapshot()
   const [dragValue, setDragValue] = useState<number | null>(null)
-  const drag = useRef({ x: 0, start: 0, width: 1, last: 0, sentAt: 0 })
+  const drag = useRef({ x: 0, start: 0, width: 1, last: 0, sentAt: 0, moved: false, left: 0 })
   const trailing = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const trackRef = useRef<HTMLDivElement>(null)
   useEffect(() => () => clearTimeout(trailing.current), [])
 
   const value = dragValue ?? snap.volume
@@ -38,15 +43,25 @@ export function VolumeControl() {
 
   const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId)
-    const rect = e.currentTarget.getBoundingClientRect()
-    drag.current = { ...drag.current, x: e.clientX, start: snap.volume, width: rect.width, last: snap.volume }
+    const rect = (trackRef.current ?? e.currentTarget).getBoundingClientRect()
+    drag.current = {
+      ...drag.current,
+      x: e.clientX,
+      start: snap.volume,
+      width: rect.width,
+      left: rect.left,
+      last: snap.volume,
+      moved: false,
+    }
     setDragValue(snap.volume)
     haptic()
   }
   const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
     if (dragValue === null) return
     const d = drag.current
-    // Relative drag (no jump to the touch point), full width = 0..100 %.
+    if (!d.moved && Math.abs(e.clientX - d.x) < DRAG_THRESHOLD) return
+    d.moved = true
+    // Relative drag (no jump to the touch point), the track's width = 0..100 %.
     const next = clamp(d.start + ((e.clientX - d.x) / d.width) * 100)
     if (next !== d.last) {
       if (next === 0 || next === 100) haptic(12)
@@ -54,16 +69,24 @@ export function VolumeControl() {
       setLevel(next, false)
     }
   }
-  const onPointerEnd = () => {
+  const onPointerEnd = (e: PointerEvent<HTMLDivElement>) => {
     if (dragValue === null) return
-    setLevel(drag.current.last, true)
+    const d = drag.current
+    if (!d.moved && e.type === 'pointerup') {
+      // Tap: one step toward the tapped side of the thumb.
+      const tapped = ((e.clientX - d.left) / d.width) * 100
+      const next = clamp(tapped > d.start ? Math.min(tapped, d.start + TAP_STEP) : Math.max(tapped, d.start - TAP_STEP))
+      if (next !== d.start) setLevel(next, true)
+    } else if (d.moved) {
+      setLevel(d.last, true)
+    }
     setDragValue(null)
   }
   const onKeyDown = (e: KeyboardEvent) => {
-    const step = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 2 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -2 : 0
-    if (step) {
+    const keys: Record<string, number> = { ArrowRight: 2, ArrowUp: 2, ArrowLeft: -2, ArrowDown: -2, PageUp: 10, PageDown: -10 }
+    if (e.key in keys) {
       e.preventDefault()
-      setLevel(clamp(snap.volume + step), true)
+      setLevel(clamp(snap.volume + keys[e.key]), true)
     }
   }
   const toggleMute = () => {
@@ -74,7 +97,12 @@ export function VolumeControl() {
 
   return (
     <div className="volume-row">
-      <Btn label={snap.muted ? 'Увімкнути звук' : 'Вимкнути звук'} className={`square ${snap.muted ? 'is-muted' : ''}`} onPress={toggleMute}>
+      <Btn
+        label={snap.muted ? 'Увімкнути звук' : 'Вимкнути звук'}
+        className={`mute-btn ${snap.muted ? 'is-muted' : ''}`}
+        aria-pressed={snap.muted}
+        onPress={toggleMute}
+      >
         {snap.muted ? <MuteIcon /> : <VolumeIcon />}
       </Btn>
       {snap.volumeSupported ? (
@@ -86,16 +114,20 @@ export function VolumeControl() {
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={value}
+          aria-valuetext={muted ? `${value}%, звук вимкнено` : `${value}%`}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerEnd}
           onPointerCancel={onPointerEnd}
           onKeyDown={onKeyDown}
         >
-          <div className="volume-fill" style={{ transform: `scaleX(${value / 100})` }} />
-          <div className="volume-label">
+          <div className="volume-head">
             <span>{muted ? 'Звук вимкнено' : 'Гучність'}</span>
-            <span className="volume-value">{value}</span>
+            <span className="volume-value">{value}%</span>
+          </div>
+          <div className="volume-track" ref={trackRef}>
+            <div className="volume-fill" style={{ transform: `scaleX(${value / 100})` }} />
+            <div className="volume-thumb" style={{ left: `${value}%` }} />
           </div>
         </div>
       ) : (

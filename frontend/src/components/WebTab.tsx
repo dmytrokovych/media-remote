@@ -1,9 +1,10 @@
 import { useRef, useState, type ClipboardEvent, type FormEvent } from 'react'
 import { useRemote } from '../lib/remote'
+import { SERVICES } from '../lib/services'
 import { addRecentUrl, clearRecentUrls, getRecentUrls } from '../lib/storage'
 import { displayUrl, extractUrl } from '../lib/url'
 import { Btn } from './Btn'
-import { ArrowRightIcon, CloseIcon, LinkIcon, PasteIcon, PlayTileIcon } from './Icons'
+import { ArrowRightIcon, CloseIcon, LinkIcon, PasteIcon } from './Icons'
 
 export function WebTab({ initialUrl }: { initialUrl: string }) {
   const remote = useRemote()
@@ -56,6 +57,9 @@ export function WebTab({ initialUrl }: { initialUrl: string }) {
       setValue(url)
     }
   }
+  const openService = async (id: string, name: string) => {
+    if (await remote.command(`/api/open/${id}`)) remote.toast(`${name} відкрито на комп’ютері`)
+  }
 
   return (
     <div className="screen web">
@@ -71,41 +75,44 @@ export function WebTab({ initialUrl }: { initialUrl: string }) {
             autoCapitalize="off"
             autoCorrect="off"
             spellCheck={false}
-            placeholder="Вставте або введіть посилання"
+            placeholder="Введіть посилання"
             aria-label="Адреса сайту"
             value={value}
             onChange={(e) => setValue(e.target.value)}
             onPaste={onPaste}
           />
           {value && (
-            <button type="button" className="url-clear" aria-label="Очистити" onClick={() => setValue('')}>
+            <button type="button" className="url-clear" aria-label="Очистити" title="Очистити" onClick={() => setValue('')}>
               <CloseIcon size={18} />
             </button>
           )}
         </label>
         <div className="url-actions">
-          <Btn label="Вставити посилання" className="pill" onPress={() => void paste()}>
+          <Btn label="Вставити посилання" className="pill paste-btn" onPress={() => void paste()}>
             <PasteIcon size={20} />
-            <span>Вставити</span>
+            <span className="paste-text">Вставити</span>
           </Btn>
-          <button type="submit" className="btn pill grow primary" disabled={!value.trim()}>
+          <button type="submit" className="btn pill primary submit-btn" disabled={!value.trim()} title="Відкрити на ПК">
             <span>Відкрити на ПК</span>
             <ArrowRightIcon size={20} />
           </button>
         </div>
       </form>
 
-      <div className="tiles">
-        <Btn label="Відкрити YouTube" className="tile youtube" onPress={() => void remote.command('/api/open/youtube')}>
-          <span className="tile-mark">
-            <PlayTileIcon size={26} />
-          </span>
-          <span className="tile-name">YouTube</span>
-        </Btn>
-        <Btn label="Відкрити Netflix" className="tile netflix" onPress={() => void remote.command('/api/open/netflix')}>
-          <span className="tile-mark">N</span>
-          <span className="tile-name">Netflix</span>
-        </Btn>
+      <div className="services-grid" role="group" aria-label="Сервіси">
+        {SERVICES.map((s) => (
+          <Btn
+            key={s.id}
+            label={`Відкрити ${s.name} на комп’ютері`}
+            className={`service-tile ${s.id}`}
+            onPress={() => void openService(s.id, s.name)}
+          >
+            <span className="service-logo">
+              <img src={s.logo} alt="" draggable={false} />
+              {s.badge && <span className="service-badge">{s.badge}</span>}
+            </span>
+          </Btn>
+        ))}
       </div>
 
       {recent.length > 0 && (

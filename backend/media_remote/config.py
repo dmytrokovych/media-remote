@@ -35,6 +35,9 @@ class Settings:
     allowed_networks: list[str] = field(default_factory=list)
     # Install stable releases automatically (when the remote has been idle for a while).
     auto_update: bool = True
+    # After Windows sign-in, Media Remote opens «Домашній екран» in Chrome. Set to false if Chrome itself
+    # is set up to open the dashboard on start-up and you prefer Chrome to do it.
+    open_dashboard_at_logon: bool = True
 
     @classmethod
     def load(cls, path: Path | None = None) -> Settings:

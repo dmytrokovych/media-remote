@@ -40,7 +40,8 @@ def test_build_produces_three_static_pages(built):
         assert "Media Home" not in page
         # file:// compatible: no module scripts, no remote resources
         assert 'type="module"' not in page
-        assert not re.search(r'(src|href)="(https?:)?//(?!www\.youtube|www\.netflix|play\.hbomax|tv\.kyivstar)', page)
+        remote = r'(src|href)="(https?:)?//(?!www\.youtube|music\.youtube|www\.netflix|play\.hbomax|tv\.kyivstar)'
+        assert not re.search(remote, page)
         for ref in re.findall(r'(?:src|href)="(assets/[^"]+)"', page):
             assert (built / ref).is_file(), ref
 
@@ -56,11 +57,91 @@ def test_home_page_structure(built):
     assert TOKEN not in page  # the QR code is only ever loaded from the running server
 
 
-def test_music_and_ambience_pages_have_six_tiles_and_no_qr(built):
-    for name in ("music.html", "ambience.html"):
+def test_music_and_ambience_pages_and_no_qr(built):
+    for name, count in (("music.html", 8), ("ambience.html", 6)):
         page = (built / name).read_text(encoding="utf-8")
-        assert page.count('class="tile') == 6
+        assert page.count('class="tile') == count
         assert "qr-box" not in page and "<h2" not in page
+    assert '<main class="grid music"' in (built / "music.html").read_text(encoding="utf-8")
+
+
+OWNER_MUSIC_PLAYLISTS = [
+    "RDCLAK5uy_nwLjTxbhH7Ng3q4pCbUdtxascis5Adj5g",
+    "RDCLAK5uy_mg2Wd7Kt__DL3kQQM8L5KhiFaS7HGUg6A",
+    "RDCLAK5uy_kfMW2Y2UK1kekL7he1rey3_T2hd58pj7s",
+    "RDCLAK5uy_mHkFNBTuR8DZUj61H5XY2onS7nRujVFx8",
+    "RDCLAK5uy_l2OjbOL4oVkkHE86UT6oQCNufuv8d0luQ",
+    "RDCLAK5uy_m7I7OhxMQp4dAK2AKvrEoiNmrIDnAX5Z8",
+    "RDCLAK5uy_nBE4bLuBHUXWZrF59ZrkPEToKt8M_I3Vc",
+    "RDCLAK5uy_l6iwn_NChNpDeUQkGxLIX1AedfkRmIXcs",
+]
+
+
+def test_music_keeps_the_owner_playlists_in_order(built):
+    from urllib.parse import parse_qs, urlsplit
+
+    tiles = load_build_module().load_content()["music"]
+    lists = []
+    for tile in tiles:
+        parts = urlsplit(tile["url"])
+        query = parse_qs(parts.query)
+        assert parts.scheme == "https" and parts.hostname == "music.youtube.com" and parts.path == "/playlist"
+        assert query["playnext"] == ["1"] and "si" not in query
+        lists.append(query["list"][0])
+    assert lists == OWNER_MUSIC_PLAYLISTS
+    page = (built / "music.html").read_text(encoding="utf-8")
+    order = [page.index(f"list={pid}") for pid in OWNER_MUSIC_PLAYLISTS]
+    assert order == sorted(order)
+    # image-only tiles with Ukrainian names as tooltip / accessible name
+    assert page.count('<img class="art"') == 8
+    assert 'title="Різдвяні хіти · Ultimate Christmas Hits"' in page
+
+
+def test_cartoons_open_inside_playlists_in_the_agreed_order():
+    from urllib.parse import parse_qs, urlsplit
+
+    kids = load_build_module().load_content()["kids"]
+    assert [k["id"] for k in kids] == ["bing", "gecko", "traktorets", "psi-patrol"]
+    for k in kids:
+        query = parse_qs(urlsplit(k["url"]).query)
+        assert query.get("v") and query.get("list"), k["id"]
+    gecko = next(k for k in kids if k["id"] == "gecko")
+    assert gecko["url"] == "https://www.youtube.com/watch?v=pbIdyr10cT0&list=PLeEW0l7Yrerc3yIdb-E87MJwH6o68P0mh"
+    assert gecko["image"] == "kids/gecko.jpg"
+
+
+def test_every_page_has_the_tab_guard_and_replacing_nav(built):
+    for name in ("index.html", "music.html", "ambience.html"):
+        page = (built / name).read_text(encoding="utf-8")
+        assert re.search(r'<script src="assets/tab-guard\.[0-9a-f]+\.js"></script>', page), name
+        assert page.count("data-nav") == 3
+
+
+def test_music_host_is_allowed_but_lookalikes_are_not(tmp_path):
+    import shutil
+
+    build = load_build_module()
+    src = tmp_path / "dashboard"
+    shutil.copytree(ROOT / "dashboard", src)
+    for bad in ("https://music.youtube.com.evil.example/playlist?list=x", "http://music.youtube.com/playlist?list=x"):
+        music = json.loads((src / "content/music.json").read_text(encoding="utf-8"))
+        music["tiles"][0]["url"] = bad
+        (src / "content/music.json").write_text(json.dumps(music), encoding="utf-8")
+        with pytest.raises(build.ContentError):
+            build.load_content(src)
+
+
+def test_music_page_is_limited_to_eight_tiles(tmp_path):
+    import shutil
+
+    build = load_build_module()
+    src = tmp_path / "dashboard"
+    shutil.copytree(ROOT / "dashboard", src)
+    music = json.loads((src / "content/music.json").read_text(encoding="utf-8"))
+    music["tiles"].append({**music["tiles"][0], "id": "ninth"})
+    (src / "content/music.json").write_text(json.dumps(music), encoding="utf-8")
+    with pytest.raises(build.ContentError, match="1 to 8"):
+        build.load_content(src)
 
 
 def test_content_rejects_unknown_hosts(tmp_path):

@@ -9,8 +9,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from .controllers.keys import is_valid_key
 
 MediaAction = Literal["play_pause", "next", "previous", "stop", "seek_forward", "seek_backward", "fullscreen"]
-BrowserAction = Literal["back", "forward", "refresh", "close_tab", "fullscreen"]
-Shortcut = Literal["youtube", "netflix"]
+BrowserAction = Literal["back", "forward", "refresh", "close_tab", "prev_tab", "next_tab", "fullscreen"]
+Shortcut = Literal["youtube", "netflix", "hbomax", "kyivstar"]
 DashboardPage = Literal["home", "music", "ambience"]
 Button = Literal["left", "right", "middle"]
 Modifier = Literal["ctrl", "shift", "alt"]

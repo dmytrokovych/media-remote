@@ -128,7 +128,6 @@ export const LinkIcon = make(
     <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
   </>,
 )
-export const PlayTileIcon = make(<path d="M9 7.5v9l7.5-4.5z" fill="currentColor" stroke="none" />)
 export const HomeIcon = make(<path d="M3.5 10.6 12 3.8l8.5 6.8V20a1 1 0 0 1-1 1h-5v-6.2h-5V21h-5a1 1 0 0 1-1-1z" />)
 export const MusicIcon = make(
   <>
@@ -157,3 +156,23 @@ export const DotsIcon = make(
   </>,
 )
 export const ShareIcon = make(<path d="M12 3v12M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1" />)
+/** Browser tab with an arrow: switch to the previous / next tab (Ctrl+Shift+Tab / Ctrl+Tab). */
+export const TabPrevIcon = make(
+  <>
+    <path d="M3 18.5V8a1.5 1.5 0 0 1 1.5-1.5H9L10.6 4h8.9A1.5 1.5 0 0 1 21 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z" />
+    <path d="M13.5 10 10.5 13l3 3" />
+  </>,
+)
+export const TabNextIcon = make(
+  <>
+    <path d="M3 18.5V8a1.5 1.5 0 0 1 1.5-1.5H9L10.6 4h8.9A1.5 1.5 0 0 1 21 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z" />
+    <path d="M10.5 10l3 3-3 3" />
+  </>,
+)
+/** Browser tab with a cross: close the active tab (Ctrl+W). */
+export const TabCloseIcon = make(
+  <>
+    <path d="M3 18.5V8a1.5 1.5 0 0 1 1.5-1.5H9L10.6 4h8.9A1.5 1.5 0 0 1 21 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z" />
+    <path d="M9.8 10.3l4.4 4.4M14.2 10.3l-4.4 4.4" />
+  </>,
+)

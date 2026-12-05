@@ -383,6 +383,23 @@ a:focus-visible {
   gap: clamp(14px, 1.6vw, 34px);
 }
 
+/* Music: 4 × 2 square tiles (YouTube Music playlist covers are square), as large as the window allows,
+   centred. The tile size comes from the grid's own box (container units), so all eight always fit. */
+.grid.music {
+  --music-gap: clamp(14px, 1.6vw, 34px);
+  container-type: size;
+  grid-template-columns: repeat(4, auto);
+  grid-auto-rows: auto;
+  justify-content: center;
+  align-content: center;
+  gap: var(--music-gap);
+}
+
+.grid.music .tile {
+  width: min((100cqw - 3 * var(--music-gap)) / 4, (100cqh - var(--music-gap)) / 2);
+  aspect-ratio: 1;
+}
+
 /* Small windows (high Windows scaling on a small screen): allow scrolling instead of clipping. */
 @media (max-height: 540px), (max-width: 900px) {
   body {
@@ -398,6 +415,14 @@ a:focus-visible {
   }
   .left {
     grid-template-rows: 170px 170px 1px 120px;
+  }
+  .grid.music {
+    container-type: normal;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: auto;
+  }
+  .grid.music .tile {
+    width: auto;
   }
 }
 

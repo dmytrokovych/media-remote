@@ -278,4 +278,4 @@ class WindowsController(Controller):
     def open_dashboard(self, page: Path) -> None:
         from ..browser import open_local_page
 
-        open_local_page(page)
+        open_local_page(page, "remote")

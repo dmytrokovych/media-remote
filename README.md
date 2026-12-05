@@ -8,16 +8,18 @@
 
 - **Домашній екран** у Chrome: YouTube, Netflix, HBO Max, Kyivstar TV, мультфільми, сторінки
   «Музика» й «Атмосфера» та QR‑код для підключення телефона.
-- **Пульт**: кнопка «На домашній екран», відтворення / пауза, перемотування, попереднє / наступне, на весь
-  екран, гучність Windows (синхронізується з комп’ютером), керування вкладками браузера.
+- **Пульт**: кнопки «Головна», «Музика», «Атмосфера», відтворення / пауза, перемотування, попереднє /
+  наступне, на весь екран, гучність Windows (синхронізується з комп’ютером), історія та вкладки браузера.
 - **Тачпад**: курсор, клік дотиком, прокручування двома пальцями, правий клік, перетягування, клавіатура.
-- **Посилання**: відкрити будь‑яке посилання http(s) на комп’ютері, вставити з телефона, нещодавні.
+- **Посилання**: відкрити будь‑яке посилання http(s) на комп’ютері, вставити з телефона, нещодавні, швидкі
+  кнопки YouTube, Netflix, HBO Max і Київстар ТБ.
 - **Автоматичні оновлення** з перевіркою SHA‑256 і поверненням попередньої версії, якщо щось пішло не так.
 
 <p>
-<img src="docs/screenshots/phone-remote.jpg" width="240" alt="Пульт">
-<img src="docs/screenshots/phone-install.jpg" width="240" alt="Встановлення на телефон">
-<img src="docs/screenshots/phone-settings.jpg" width="240" alt="Налаштування">
+<img src="docs/screenshots/phone-remote.jpg" width="200" alt="Пульт">
+<img src="docs/screenshots/phone-touchpad.jpg" width="200" alt="Тачпад">
+<img src="docs/screenshots/phone-links.jpg" width="200" alt="Посилання">
+<img src="docs/screenshots/phone-settings.jpg" width="200" alt="Налаштування">
 </p>
 
 ## Встановлення (Windows 10/11)
@@ -54,6 +56,12 @@
 2. **Відкривати певну сторінку або набір сторінок** → **Додати нову сторінку**.
 3. Вставте адресу домашнього екрана. Її показує `install.bat` і сторінка `http://localhost:8765/setup`,
    вона має вигляд `file:///C:/Users/<ім’я>/AppData/Roaming/MediaRemote/home/index.html`.
+
+Якщо адреса домашнього екрана задана стартовою сторінкою Chrome (або Chrome відновлює вкладки), то після входу
+у Windows Chrome відкриває її сам, а пульт відкриває ще одну вкладку. Зайва нова вкладка домашнього екрана
+закривається сама протягом кількох секунд, тож лишається одна. Вкладки, в яких ви вже переходили між
+сторінками, не закриваються ніколи. Якщо ви хочете, щоб домашній екран відкривав лише Chrome, додайте в
+`%APPDATA%\MediaRemote\config.json` рядок `"open_dashboard_at_logon": false` і перезапустіть пульт.
 
 Ця адреса не змінюється під час оновлень. Домашній екран працює і тоді, коли пульт вимкнено чи оновлюється:
 замість QR‑коду тоді видно «Пульт недоступний», а QR‑код повертається сам.
@@ -193,7 +201,7 @@ python scripts/build_release.py                  # release ZIPs -> dist/ (builds
 
 **Content**: edit `dashboard/content/home.json`, `music.json`, `ambience.json` (links must be https on an
 allowed host, images live in `dashboard/images/`). The build validates the content and renders it into
-static HTML, because `file://` pages cannot fetch JSON. Bluey and Thomas are temporary picks.
+static HTML, because `file://` pages cannot fetch JSON. Music is limited to 8 tiles (4 × 2), ambience to 9.
 
 **Releasing**: bump `__version__` in `backend/media_remote/__init__.py` and add a `## x.y.z` section to
 `CHANGELOG.md`, then push to `main`. The *Release* workflow runs all checks (Linux and Windows), tags the
@@ -207,11 +215,17 @@ Do not change `backend/requirements.txt` casually: a change makes the updater ru
 Automated (CI on Linux and Windows runners): backend unit/API/WebSocket tests, dashboard build and install,
 local‑only QR endpoint, the «home» command, watchdog / single instance / scheduled task XML (and real
 `schtasks` + registry round‑trips on the Windows runner), automatic update policy, the update helper with
-real processes (success and rollback), and an upgrade from 1.1.0 that uses an unmodified copy of 1.1.0's own
-updater code. Frontend logic tests (Vitest). Playwright screenshots of the dashboard at 1920 × 945
+real processes (success and rollback), upgrades from 1.1.0 and from 1.2.0 driven by unmodified copies of
+those versions' own updater code (for 1.2.0: the real 1.2.0 install built from its tag, automatic install after
+15 idle minutes, checksum rejection, rollback, settings and pairing kept, dashboard and phone UI replaced).
+Frontend logic tests (Vitest). `node scripts/ui_check.cjs` (Playwright against the dummy backend): the phone
+UI at 320, 360, 390 and 412 px wide with realistic heights (no horizontal overflow, long URLs, settings sheet,
+volume throttling and sync, browser-tab keys, streaming shortcuts) and the dashboard at the three desktop
+sizes; `--screenshots DIR` writes the screenshots in `docs/screenshots`. Playwright screenshots of the dashboard at 1920 × 945
 (100 %), 1536 × 756 (125 %), 1280 × 620 (150 %) with the remote online, offline and recovering without a
 reload, and of the phone UI in Pixel 7 emulation.
 
-**Not verified on real hardware**: the Windows laptop (Chrome start‑up, Task Scheduler at sign‑in, focus
-behaviour, `SendInput` / Core Audio), a physical phone (camera scan, adding to the home screen), and an
-unattended update on a real install.
+**Not verified on real hardware**: the Windows laptop (Chrome start‑up and the duplicate‑tab guard, Task
+Scheduler at sign‑in, focus behaviour, `SendInput` / Core Audio, Ctrl+Tab in Chrome), a physical phone
+(camera scan, adding to the home screen, touch feel of the volume slider), YouTube autoplay and regional
+availability of the playlists, and an unattended update on a real install.

@@ -93,6 +93,8 @@ def test_unknown_media_action_rejected(client, controller):
         ("forward", ("key", "right", ("alt",), 1)),
         ("refresh", ("key", "f5", (), 1)),
         ("close_tab", ("key", "w", ("ctrl",), 1)),
+        ("prev_tab", ("key", "tab", ("ctrl", "shift"), 1)),
+        ("next_tab", ("key", "tab", ("ctrl",), 1)),
         ("fullscreen", ("key", "f11", (), 1)),
     ],
 )
@@ -134,10 +136,30 @@ def test_open_url_rejects_unsafe(client, controller, url):
 
 
 def test_shortcuts(client, controller):
-    client.post("/api/open/youtube")
-    client.post("/api/open/netflix")
-    assert [a[1] for a in controller.actions] == ["https://www.youtube.com/", "https://www.netflix.com/browse"]
+    for name in ("youtube", "netflix", "hbomax", "kyivstar"):
+        assert client.post(f"/api/open/{name}").status_code == 200
+    assert [a[1] for a in controller.actions] == [
+        "https://www.youtube.com/",
+        "https://www.netflix.com/browse",
+        "https://play.hbomax.com/",
+        "https://tv.kyivstar.ua/",
+    ]
     assert client.post("/api/open/evil").status_code == 422
+
+
+def test_shortcuts_match_the_home_screen_services():
+    import json
+    from pathlib import Path
+
+    from media_remote.service import SHORTCUTS
+
+    home = json.loads((Path(__file__).parents[2] / "dashboard/content/home.json").read_text(encoding="utf-8"))
+    assert {s["id"]: s["url"] for s in home["services"]} == SHORTCUTS
+
+
+def test_shortcuts_require_auth(anon, controller):
+    assert anon.post("/api/open/hbomax").status_code == 401
+    assert controller.actions == []
 
 
 def test_keyboard(client, controller):

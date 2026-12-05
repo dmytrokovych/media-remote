@@ -3,7 +3,7 @@
 Input (source-controlled):
   dashboard/content/{home,music,ambience}.json   tiles: names, links, artwork, order
   dashboard/images/, dashboard/fonts/            local artwork, logos and fonts
-  dashboard/src/dashboard.css, remote-panel.js
+  dashboard/src/dashboard.css, remote-panel.js, tab-guard.js
 
 Output: backend/media_remote/home/ (shipped in the release ZIP; copied by the app to a stable folder,
 %APPDATA%\\MediaRemote\\home, which Chrome opens via file://):
@@ -46,6 +46,7 @@ ALLOWED_LINK_HOSTS = {
     "hbomax.com",
     "tv.kyivstar.ua",
 }
+MAX_TILES = {"music": 8, "ambience": 9}  # music: 4 x 2 square tiles, ambience: 3 per row
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp", ".svg"}
 
 
@@ -167,8 +168,9 @@ def load_content(src: Path = SRC) -> dict:
     out = {"services": services, "kids": kids}
     for name, data in (("music", music), ("ambience", ambience)):
         tiles = data.get("tiles")
-        if not isinstance(tiles, list) or not 1 <= len(tiles) <= 9:
-            raise ContentError(f"{name}.json: 'tiles' must list 1 to 9 tiles")
+        most = MAX_TILES[name]
+        if not isinstance(tiles, list) or not 1 <= len(tiles) <= most:
+            raise ContentError(f"{name}.json: 'tiles' must list 1 to {most} tiles")
         for i, t in enumerate(tiles):
             _check_tile(t, f"{name}.json tiles[{i}]", src)
         out[name] = tiles
@@ -224,7 +226,9 @@ def _nav(active: str) -> str:
     items = []
     for key, label, href in NAV:
         current = ' aria-current="page"' if key == active else ""
-        items.append(f'<a href="{href}" title="{e(label)}" aria-label="{e(label)}"{current}>{icon(key)}</a>')
+        items.append(
+            f'<a href="{href}" data-nav title="{e(label)}" aria-label="{e(label)}"{current}>{icon(key)}</a>'
+        )
     return f'<nav class="nav" aria-label="Розділи">{"".join(items)}</nav>'
 
 
@@ -265,7 +269,9 @@ def _remote_panel() -> str:
     )
 
 
-def render_page(page: str, content: dict, css: str, js: str | None, favicon: str, assets: Assets, src: Path) -> str:
+def render_page(
+    page: str, content: dict, css: str, js: str | None, favicon: str, assets: Assets, src: Path, guard: str | None = None
+) -> str:
     if page == "home":
         services = content["services"]
         rows = "".join(
@@ -284,10 +290,11 @@ def render_page(page: str, content: dict, css: str, js: str | None, favicon: str
     else:
         tiles = "".join(_art(t, assets, src) for t in content[page])
         label = "Музика" if page == "music" else "Атмосфера"
-        main = f'<main class="grid" aria-label="{label}">{tiles}</main>'
-    scripts = (
-        '<script src="local-config.js"></script>' + f'<script src="{js}"></script>' if page == "home" and js else ""
-    )
+        main = f'<main class="grid {page}" aria-label="{label}">{tiles}</main>'
+    scripts = f'<script src="{guard}"></script>' if guard else ""
+    if page == "home" and js:
+        scripts += '<script src="local-config.js"></script>' + f'<script src="{js}"></script>'
+
     return (
         "<!doctype html>\n"
         '<html lang="uk"><head><meta charset="utf-8">'
@@ -317,12 +324,13 @@ def build(out: Path = DEFAULT_OUT, src: Path = SRC) -> list[Path]:
     assets = Assets(out)
     css = build_css(src, assets)
     js = assets.add_bytes("remote-panel", ".js", (src / "src" / "remote-panel.js").read_bytes())
+    guard = assets.add_bytes("tab-guard", ".js", (src / "src" / "tab-guard.js").read_bytes())
     favicon = assets.add_bytes("icon", ".svg", FAVICON.encode())
     assets.add(src / "fonts" / "OFL-Montserrat.txt")  # the font licence travels with the font
     written = []
     for page, filename in PAGES.items():
         path = out / filename
-        path.write_text(render_page(page, content, css, js, favicon, assets, src), encoding="utf-8")
+        path.write_text(render_page(page, content, css, js, favicon, assets, src, guard), encoding="utf-8")
         written.append(path)
     # Default port; the app rewrites this file with the configured port when it installs the dashboard.
     (out / "local-config.js").write_text("window.MEDIA_REMOTE_LOCAL = {\"port\": 8765};\n", encoding="utf-8")

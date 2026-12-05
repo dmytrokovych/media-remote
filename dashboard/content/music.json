@@ -1,47 +1,61 @@
 {
-  "_comment": "Екран «Музика»: 6 плиток 3 × 2. Порядок у списку = порядок на екрані.",
+  "_comment": "Екран «Музика»: 8 плиток 4 × 2 (плейлисти YouTube Music від власника, порядок як у його списку). Порядок у списку = порядок на екрані.",
   "tiles": [
     {
       "id": "christmas-hits",
-      "name": "Різдвяні хіти",
-      "url": "https://www.youtube.com/watch?v=QJ5DOWPGxwg&list=PLs_BtJUr-PzQQLWIg82WdIOyYs0An9jzi",
+      "name": "Різдвяні хіти · Ultimate Christmas Hits",
+      "url": "https://music.youtube.com/playlist?list=RDCLAK5uy_nwLjTxbhH7Ng3q4pCbUdtxascis5Adj5g&playnext=1&drli=1",
       "image": "music/christmas-hits.jpg",
-      "source": "Filtr (Sony Music), плейлист «Christmas Songs - Holiday Music»"
+      "source": "YouTube Music, офіційна добірка «Ultimate Christmas Hits» (25 треків). Посилання від власника; прибрано лише параметр поширення si."
     },
     {
-      "id": "christmas-classics",
-      "name": "Класична різдвяна музика",
-      "url": "https://www.youtube.com/watch?v=ZnDmmiiFSUU&list=PL7Sv7aQs2p0U6acfljozxXAFXKUd1El7g",
-      "image": "music/christmas-classics.jpg",
-      "source": "Christmas Music (@ChristmasMusicChannel), плейлист «Christmas Classics»"
+      "id": "pop-christmas",
+      "name": "Різдвяний поп · A Pop Christmas",
+      "url": "https://music.youtube.com/playlist?list=RDCLAK5uy_mg2Wd7Kt__DL3kQQM8L5KhiFaS7HGUg6A&playnext=1&drli=1",
+      "image": "music/pop-christmas.jpg",
+      "source": "YouTube Music, офіційна добірка «A Pop Christmas» (38 треків). Посилання від власника; прибрано лише параметр поширення si."
     },
     {
-      "id": "cozy-christmas",
-      "name": "Затишна різдвяна музика",
-      "url": "https://www.youtube.com/watch?v=8WEwze2srq4&list=PL-CL0jf_Pc8z0V2MvQOvyq_JClDet85X3",
-      "image": "music/cozy-christmas.jpg",
-      "source": "Christmas Music (@ChristmasMusicOfficial), плейлист «Cozy Christmas Songs»"
+      "id": "christmas-coffeehouse",
+      "name": "Різдвяна кав’ярня · Christmas Coffeehouse",
+      "url": "https://music.youtube.com/playlist?list=RDCLAK5uy_kfMW2Y2UK1kekL7he1rey3_T2hd58pj7s&playnext=1&drli=1",
+      "image": "music/christmas-coffeehouse.jpg",
+      "source": "YouTube Music, офіційна добірка «Christmas Coffeehouse» (24 треків). Посилання від власника; прибрано лише параметр поширення si."
     },
     {
-      "id": "cafe",
-      "name": "Фонова музика затишного кафе",
-      "url": "https://www.youtube.com/watch?v=8-pi-K8hdv4&list=PLYyJCobshLZl--PxpSFUwk5LVqDtuZa64",
-      "image": "music/cafe.jpg",
-      "source": "Cafe Music BGM channel, плейлист «Bossa Nova Cafe»"
+      "id": "jazz-christmas",
+      "name": "Різдвяний джаз · Jazz Christmas",
+      "url": "https://music.youtube.com/playlist?list=RDCLAK5uy_mHkFNBTuR8DZUj61H5XY2onS7nRujVFx8&playnext=1&drli=1",
+      "image": "music/jazz-christmas.jpg",
+      "source": "YouTube Music, офіційна добірка «Jazz Christmas» (29 треків). Посилання від власника; прибрано лише параметр поширення si."
     },
     {
-      "id": "morning",
-      "name": "Спокійна ранкова музика",
-      "url": "https://www.youtube.com/watch?v=s5T8bxokFtM&list=PLYyJCobshLZk7cyeHgd69THGzEeFZL9dC",
-      "image": "music/morning.jpg",
-      "source": "Cafe Music BGM channel, плейлист «Morning Cafe Music»"
+      "id": "deep-sleep",
+      "name": "Музика для глибокого сну · Deep Sleep Meditation",
+      "url": "https://music.youtube.com/playlist?list=RDCLAK5uy_l2OjbOL4oVkkHE86UT6oQCNufuv8d0luQ&playnext=1&drli=1",
+      "image": "music/deep-sleep.jpg",
+      "source": "YouTube Music, офіційна добірка «Deep Sleep Meditation» (3 треків). Посилання від власника; прибрано лише параметр поширення si."
     },
     {
-      "id": "evening",
-      "name": "Розслаблива вечірня музика",
-      "url": "https://www.youtube.com/watch?v=_NGQfFCFUn4&list=RDCLAK5uy_mSaYvcoVvag_GrAc593WX3MoxTLvUXYT8",
-      "image": "music/evening.jpg",
-      "source": "YouTube Music, офіційна добірка «Relaxing Evening»"
+      "id": "zen-meditation",
+      "name": "Дзен-медитація · Zen Meditation",
+      "url": "https://music.youtube.com/playlist?list=RDCLAK5uy_m7I7OhxMQp4dAK2AKvrEoiNmrIDnAX5Z8&playnext=1&drli=1",
+      "image": "music/zen-meditation.jpg",
+      "source": "YouTube Music, офіційна добірка «Zen Meditation» (3 треків). Посилання від власника; прибрано лише параметр поширення si."
+    },
+    {
+      "id": "coffee-shop",
+      "name": "Музика кав’ярні · Coffee Shop Blend",
+      "url": "https://music.youtube.com/playlist?list=RDCLAK5uy_nBE4bLuBHUXWZrF59ZrkPEToKt8M_I3Vc&playnext=1&drli=1",
+      "image": "music/coffee-shop.jpg",
+      "source": "YouTube Music, офіційна добірка «Coffee Shop Blend» (58 треків). Посилання від власника; прибрано лише параметр поширення si."
+    },
+    {
+      "id": "oriental-chill",
+      "name": "Східний чилаут · Oriental Chill",
+      "url": "https://music.youtube.com/playlist?list=RDCLAK5uy_l6iwn_NChNpDeUQkGxLIX1AedfkRmIXcs&playnext=1&drli=1",
+      "image": "music/oriental-chill.jpg",
+      "source": "YouTube Music, офіційна добірка «Oriental Chill» (21 треків). Посилання від власника; прибрано лише параметр поширення si."
     }
   ]
 }

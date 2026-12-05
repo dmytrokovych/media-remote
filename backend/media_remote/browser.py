@@ -33,12 +33,27 @@ def find_chrome() -> Path | None:
     return None
 
 
-def open_local_page(path: Path) -> str:
+# Marks a dashboard tab opened by Media Remote. The page removes the marker at once and closes older,
+# untouched dashboard tabs (see dashboard/src/tab-guard.js), so Chrome's own start-up page or a previous
+# phone command does not leave a second «Домашній екран» tab.
+OPEN_MARKERS = ("logon", "remote")
+
+
+def local_page_url(path: Path, marker: str | None = None) -> str:
+    url = path.resolve().as_uri()
+    if marker is not None:
+        if marker not in OPEN_MARKERS:
+            raise ValueError(f"Unknown marker: {marker!r}")
+        url += f"#mr-open={marker}"
+    return url
+
+
+def open_local_page(path: Path, marker: str | None = None) -> str:
     """Opens a local HTML file in Chrome (new tab in the running Chrome, or a new window).
 
     Only ever called with the dashboard's fixed pages. Returns how it was opened, for logging/tests.
     """
-    url = path.resolve().as_uri()
+    url = local_page_url(path, marker)
     if sys.platform != "win32":
         log.info("Would open %s", url)
         return "logged"
@@ -63,5 +78,5 @@ def open_local_page(path: Path) -> str:
             with contextlib.suppress(OSError):
                 subprocess.Popen([str(chrome), url], close_fds=True, creationflags=flags)
                 return "chrome"
-    os.startfile(str(path))  # type: ignore[attr-defined]  # default browser for .html
+    os.startfile(str(path))  # type: ignore[attr-defined]  # default browser for .html (no marker)
     return "default"

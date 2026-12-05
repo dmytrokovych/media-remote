@@ -6,7 +6,7 @@ requires-python = ">=3.11"
 [tool.ruff]
 line-length = 120
 target-version = "py311"
-extend-exclude = ["media_remote/static", "media_remote/home", "tests/legacy_v1_1_0"]
+extend-exclude = ["media_remote/static", "media_remote/home", "tests/legacy_v1_1_0", "tests/legacy_v1_2_0"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]

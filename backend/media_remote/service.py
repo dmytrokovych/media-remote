@@ -18,7 +18,13 @@ from .security import validate_url
 
 log = logging.getLogger(__name__)
 
-SHORTCUTS = {"youtube": "https://www.youtube.com/", "netflix": "https://www.netflix.com/browse"}
+# Same destinations as the services on «Домашній екран» (dashboard/content/home.json; a test keeps them equal).
+SHORTCUTS = {
+    "youtube": "https://www.youtube.com/",
+    "netflix": "https://www.netflix.com/browse",
+    "hbomax": "https://play.hbomax.com/",
+    "kyivstar": "https://tv.kyivstar.ua/",
+}
 
 # Keyboard fallbacks understood by YouTube, Netflix and most HTML5 players.
 MEDIA_KEYBOARD = {
@@ -31,6 +37,8 @@ BROWSER_KEYS = {
     "forward": ("right", ("alt",)),
     "refresh": ("f5", ()),
     "close_tab": ("w", ("ctrl",)),
+    "prev_tab": ("tab", ("ctrl", "shift")),
+    "next_tab": ("tab", ("ctrl",)),
     "fullscreen": ("f11", ()),
 }
 

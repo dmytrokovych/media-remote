@@ -13,7 +13,7 @@ function statusLine(u: NonNullable<ReturnType<typeof useSnapshot>['update']>): s
       return u.error ?? 'Не вдалося перевірити оновлення'
     default:
       if (u.available) return `Доступна версія ${u.latest}`
-      if (u.checked_at) return `Встановлено останню версію · перевірено о ${new Date(u.checked_at).toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' })}`
+      if (u.checked_at) return `Остання версія · перевірено о ${new Date(u.checked_at).toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' })}`
       return 'Ще не перевірено'
   }
 }
@@ -60,7 +60,7 @@ export function UpdatePanel() {
         </div>
       )}
       {u.available && u.notes && <pre className="update-notes">{u.notes}</pre>}
-      {u.auto && <small>Нові версії встановлюються автоматично, коли пультом не користуються.</small>}
+      {u.auto && <small>Встановлюються самі, коли пультом не користуються.</small>}
       {u.available && !u.can_install && u.blocked_reason && <small>{u.blocked_reason}</small>}
       {confirming ? (
         <div className="update-confirm">
@@ -69,23 +69,23 @@ export function UpdatePanel() {
             повернеться версія {u.current}. Налаштування і підключені телефони збережуться.
           </p>
           <div className="update-actions">
-            <button type="button" className="btn grow" onClick={() => setConfirming(false)}>
+            <button type="button" className="btn small grow" onClick={() => setConfirming(false)}>
               Скасувати
             </button>
-            <button type="button" className="btn primary grow" onClick={() => void install()}>
+            <button type="button" className="btn small primary grow" onClick={() => void install()}>
               Встановити {u.latest}
             </button>
           </div>
         </div>
       ) : (
         <div className="update-actions">
-          <button type="button" className="btn grow" disabled={busy || working} onClick={() => void check()}>
+          <button type="button" className="btn small grow" disabled={busy || working} onClick={() => void check()}>
             Перевірити зараз
           </button>
           {u.available && (
             <button
               type="button"
-              className="btn primary grow"
+              className="btn small primary grow"
               disabled={!u.can_install || working}
               onClick={() => setConfirming(true)}
             >

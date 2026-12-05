@@ -115,11 +115,13 @@ def main(argv: list[str] | None = None) -> int:
 
     set_stopped(False)  # an explicit start (start.bat, sign-in) re-enables the watchdog
     home_page = safe_install_dashboard(settings.port)
-    if args.logon and home_page is not None:
+    if args.logon and home_page is not None and settings.open_dashboard_at_logon:
         from .browser import open_local_page
 
         try:
-            open_local_page(home_page)  # once per sign-in; the dashboard works before the server is up
+            # Once per sign-in (never by the watchdog or an update restart); the dashboard works before the
+            # server is up. The marker lets the page close a duplicate opened by Chrome's own start-up.
+            open_local_page(home_page, "logon")
         except Exception:
             log.exception("Opening the dashboard failed")
 

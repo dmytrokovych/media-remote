@@ -4,7 +4,6 @@ import { Btn } from './Btn'
 import { HomeRow } from './HomeRow'
 import {
   BackIcon,
-  CloseIcon,
   ForwardIcon,
   ForwardNavIcon,
   FullscreenIcon,
@@ -13,6 +12,9 @@ import {
   PrevIcon,
   ReloadIcon,
   RewindIcon,
+  TabCloseIcon,
+  TabNextIcon,
+  TabPrevIcon,
 } from './Icons'
 import { VolumeControl } from './VolumeControl'
 
@@ -24,26 +26,36 @@ export function RemoteTab() {
 
   return (
     <div className="screen remote">
-      <HomeRow />
+      <div className="remote-top">
+        <HomeRow />
 
-      <div className="segmented" aria-label="Браузер">
-        <Btn label="Назад" onPress={() => browser('back')}>
-          <BackIcon />
-        </Btn>
-        <Btn label="Вперед" onPress={() => browser('forward')}>
-          <ForwardNavIcon />
-        </Btn>
-        <Btn label="Оновити сторінку" onPress={() => browser('refresh')}>
-          <ReloadIcon />
-        </Btn>
-        <Btn label="Закрити вкладку" onPress={() => browser('close_tab')}>
-          <CloseIcon />
-        </Btn>
+        <div className="browser-row">
+          <div className="segmented" role="group" aria-label="Сторінка в браузері">
+            <Btn label="Назад" onPress={() => browser('back')}>
+              <BackIcon />
+            </Btn>
+            <Btn label="Вперед" onPress={() => browser('forward')}>
+              <ForwardNavIcon />
+            </Btn>
+            <Btn label="Оновити сторінку" onPress={() => browser('refresh')}>
+              <ReloadIcon />
+            </Btn>
+          </div>
+          <div className="segmented tabs" role="group" aria-label="Вкладки браузера">
+            <Btn label="Попередня вкладка (Ctrl+Shift+Tab)" onPress={() => browser('prev_tab')}>
+              <TabPrevIcon />
+            </Btn>
+            <Btn label="Наступна вкладка (Ctrl+Tab)" onPress={() => browser('next_tab')}>
+              <TabNextIcon />
+            </Btn>
+            <Btn label="Закрити вкладку" onPress={() => browser('close_tab')}>
+              <TabCloseIcon />
+            </Btn>
+          </div>
+        </div>
       </div>
 
-      <div className="spacer" />
-
-      <div className="transport">
+      <div className="transport" role="group" aria-label="Відтворення">
         <Btn label="Перемотати назад" className="round seek" repeat onPress={() => media('seek_backward')}>
           <RewindIcon size={30} />
         </Btn>
@@ -55,20 +67,21 @@ export function RemoteTab() {
         </Btn>
       </div>
 
-      <div className="secondary-row">
-        <Btn label="Попереднє" className="pill" onPress={() => media('previous')}>
-          <PrevIcon size={20} />
-        </Btn>
-        <Btn label="На весь екран" className="pill grow" onPress={() => media('fullscreen')}>
-          <FullscreenIcon size={20} />
-          <span>На весь екран</span>
-        </Btn>
-        <Btn label="Наступне" className="pill" onPress={() => media('next')}>
-          <NextIcon size={20} />
-        </Btn>
-      </div>
+      <div className="remote-bottom">
+        <div className="secondary-row">
+          <Btn label="Попереднє відео" className="pill" onPress={() => media('previous')}>
+            <PrevIcon size={22} />
+          </Btn>
+          <Btn label="На весь екран" className="pill" onPress={() => media('fullscreen')}>
+            <FullscreenIcon size={22} />
+          </Btn>
+          <Btn label="Наступне відео" className="pill" onPress={() => media('next')}>
+            <NextIcon size={22} />
+          </Btn>
+        </div>
 
-      <VolumeControl />
+        <VolumeControl />
+      </div>
     </div>
   )
 }
