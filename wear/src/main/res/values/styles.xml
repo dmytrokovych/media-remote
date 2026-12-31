@@ -1,0 +1,6 @@
+<resources>
+    <style name="Watch" parent="@android:style/Theme.Material.NoActionBar.Fullscreen">
+        <!-- Swipes on the touchpad move the cursor, they must not close the app. -->
+        <item name="android:windowSwipeToDismiss">false</item>
+    </style>
+</resources>
