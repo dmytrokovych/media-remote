@@ -21,6 +21,25 @@ final class Dial extends FrameLayout {
             new int[]{0xff0f1c24, 0xff04080c, 0xff070e13}));
     }
 
+    // A swipe to the right goes back, as everywhere on the watch. Null on the touchpads.
+    Runnable swipeBack;
+    private float downX, downY;
+
+    @Override public boolean onInterceptTouchEvent(MotionEvent e) {
+        if (swipeBack == null) return false;
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { downX = e.getX(); downY = e.getY(); }
+        return e.getActionMasked() == MotionEvent.ACTION_MOVE && swiped(e, 22);
+    }
+    @Override public boolean onTouchEvent(MotionEvent e) {
+        if (swipeBack == null) return false;
+        if (e.getActionMasked() == MotionEvent.ACTION_UP && swiped(e, 55)) swipeBack.run();
+        return true;
+    }
+    private boolean swiped(MotionEvent e, int least) {
+        float dx = e.getX()-downX;
+        return dx > px(least) && dx > 2*Math.abs(e.getY()-downY);
+    }
+
     private int px(float n) { return Math.round(n*scale); }
 
     private void place(View v, int x, int y, int w, int h) {
@@ -69,7 +88,7 @@ final class Dial extends FrameLayout {
         view.setFocusable(true);
     }
 
-    enum Icon { PLAY, PREV, NEXT, BACK, FORWARD, LESS, MORE, HOME, FULL }
+    enum Icon { PLAY, PREV, NEXT, BACK, FORWARD, LESS, MORE, HOME, FULL, RETURN }
 
     void icon(Icon kind, String title, int x, int y, int d, Runnable run) {
         boolean main = kind == Icon.PLAY;
@@ -101,6 +120,10 @@ final class Dial extends FrameLayout {
                         c.drawRect(14,22,34,36,paint);
                         paint.setColor(PANEL);
                         c.drawRect(21,27,27,37,paint); break;
+                    case RETURN:
+                        c.drawLine(13,24,36,24,paint);
+                        c.drawLine(13,24,22,15,paint);
+                        c.drawLine(13,24,22,33,paint); break;
                     case FULL:
                         for (int i=0; i<4; i++) {
                             c.drawLine(12,19,12,12,paint);

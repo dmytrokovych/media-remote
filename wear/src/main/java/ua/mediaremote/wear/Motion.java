@@ -87,31 +87,64 @@ final class Motion {
         return null;
     }
 
+    /**
+     * Points with the forearm, like a torch: turning the arm moves the cursor sideways, raising the
+     * hand moves it up. Rolling the wrist does nothing. Gravity tells which way is up, so it does
+     * not matter whether the watch faces the ceiling or the side.
+     */
     static final class Air {
-        private float x, y;
+        private static final double STILL = .02, MAX = 500;
+        private final double speed;
+        private final int hand;                     // +1: device X points to the hand, -1: to the elbow
+        private double ux, uy, uz;                  // up, in device coordinates
+        private double bx, by, bz, vx, vy, dx, dy;
+        private boolean level;
         private long last;
-        private float dx, dy;
-        void sample(long time, float gx, float gy) {
-            long dt = time - last;
-            last = time;
-            if (dt > 90 || dt <= 0 || abs(gx)+abs(gy) > 6) {
-                x = y = dx = dy = 0;
-                return;
-            }
-            x = smooth(x, gy);
-            y = smooth(y, gx);
-            dx += x * min(dt, 30) * .55f;
-            dy += y * min(dt, 30) * .55f;
+
+        Air(double speed, boolean flipped) {
+            this.speed = speed;
+            hand = flipped ? -1 : 1;
         }
+
+        void accelerometer(double ax, double ay, double az) {
+            double n = sqrt(ax*ax + ay*ay + az*az);
+            if (n < 7 || n > 13) return;            // the arm is accelerating, not showing gravity
+            double k = level ? .03 : 1;
+            ux += k*(ax/n-ux); uy += k*(ay/n-uy); uz += k*(az/n-uz);
+            level = true;
+        }
+
+        /** Frozen while a finger touches the watch: a tap shakes it and must not move the cursor. */
+        void gyroscope(long time, double gx, double gy, double gz, boolean frozen) {
+            long gap = time - last;
+            last = time;
+            if (gap <= 0 || gap > 90 || !level) { stop(); return; }
+            double dt = gap/1000.;
+            double wx = gx-bx, wy = gy-by, wz = gz-bz;
+            if (sqrt(wx*wx + wy*wy + wz*wz) < .04) { bx += .02*wx; by += .02*wy; bz += .02*wz; }
+            // Keep "up" fixed in the room while the watch turns.
+            double nx = ux-(wy*uz-wz*uy)*dt, ny = uy-(wz*ux-wx*uz)*dt, nz = uz-(wx*uy-wy*ux)*dt;
+            double n = sqrt(nx*nx + ny*ny + nz*nz);
+            ux = nx/n; uy = ny/n; uz = nz/n;
+            double flat = hypot(uy, uz);
+            if (frozen || flat < .4) { stop(); return; }   // also when the arm hangs down
+            double right = -(wy*uy + wz*uz)/flat, down = hand*(wy*uz - wz*uy)/flat;
+            double rate = hypot(right, down);
+            double keep = rate <= STILL ? 0 : (rate-STILL)/rate;
+            double follow = min(.85, .25 + .6*rate);       // steady when slow, immediate when fast
+            vx += follow*(right*keep-vx);
+            vy += follow*(down*keep-vy);
+            double pixels = speed*(900 + 1700*min(1, rate/1.5))*dt;
+            dx = max(-MAX, min(MAX, dx + vx*pixels));
+            dy = max(-MAX, min(MAX, dy + vy*pixels));
+        }
+
+        private void stop() { vx = vy = dx = dy = 0; }
+
         // Samples between two acknowledgements add up, but bounded, so a stall cannot fling the cursor.
         void flush(Pad.Sink sink) {
-            dx = max(-300, min(300, dx));
-            dy = max(-300, min(300, dy));
-            int sx = round(dx), sy = round(dy);
+            int sx = (int)round(dx), sy = (int)round(dy);
             if ((sx != 0 || sy != 0) && sink.send(sx, sy, 0)) { dx -= sx; dy -= sy; }
-        }
-        private float smooth(float old, float raw) {
-            return abs(raw) < .14f ? 0 : .58f*old + .42f*raw;
         }
     }
 }

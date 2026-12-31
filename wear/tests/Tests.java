@@ -251,18 +251,70 @@ public final class Tests {
         w.expect();
     }
 
+    /** A forearm in the room: x = forward to the PC, y = left, z = up. Turns are about room axes. */
+    static final class Arm {
+        double[] X, Y, Z;                           // the watch axes, in room coordinates
+        final Rig r = new Rig();
+        final Motion.Air air;
+        final int hand;
+        long t = 1000;
+        Arm(double speed, boolean flipped, double rollDegrees) {
+            hand = flipped ? -1 : 1;
+            X = new double[]{hand, 0, 0}; Y = new double[]{0, hand, 0}; Z = new double[]{0, 0, 1};
+            air = new Motion.Air(speed, flipped);
+            turn(new double[]{1, 0, 0}, Math.toRadians(rollDegrees));
+            go(20, new double[3], false);
+            r.still();
+        }
+        static double dot(double[] a, double[] b) { return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]; }
+        double[] spin(double[] v, double[] k, double a) {
+            double c = Math.cos(a), s = Math.sin(a), d = dot(k, v)*(1-c);
+            return new double[]{v[0]*c+(k[1]*v[2]-k[2]*v[1])*s+k[0]*d, v[1]*c+(k[2]*v[0]-k[0]*v[2])*s+k[1]*d,
+                v[2]*c+(k[0]*v[1]-k[1]*v[0])*s+k[2]*d};
+        }
+        void turn(double[] axis, double a) { X = spin(X, axis, a); Y = spin(Y, axis, a); Z = spin(Z, axis, a); }
+        /** w: angular velocity in room coordinates, rad/s. */
+        Arm go(int samples, double[] w, boolean frozen) {
+            double n = Math.sqrt(dot(w, w));
+            for (int i = 0; i < samples; i++) {
+                if (n > 0) turn(new double[]{w[0]/n, w[1]/n, w[2]/n}, n*.02);
+                air.accelerometer(9.81*X[2], 9.81*Y[2], 9.81*Z[2]);
+                air.gyroscope(t += 20, dot(w, X), dot(w, Y), dot(w, Z), frozen);
+                air.flush(r);
+            }
+            return this;
+        }
+        Arm go(int samples, double x, double y, double z) { return go(samples, new double[]{x, y, z}, false); }
+    }
+
     static void air() {
-        Rig r = new Rig();
-        Motion.Air air = new Motion.Air();
-        for (int i = 0; i < 25; i++) { air.sample(1000+i*20, 0, .05f); air.flush(r); }
-        r.still();                                  // tremor
-        for (int i = 25; i < 50; i++) { air.sample(1000+i*20, 0, 1); air.flush(r); }
-        assert r.x > 100 && r.y == 0 : r.x;
-        int before = r.x;
-        r.open = false;
-        for (int i = 50; i < 500; i++) { air.sample(1000+i*20, 0, 5); air.flush(r); }
-        r.open = true; air.flush(r);
-        assert r.x-before <= 300 : "a stall must not fling the cursor";
+        for (boolean flipped : new boolean[]{false, true})
+            for (int roll : new int[]{0, 45, 90, -60}) {           // watch up, tilted, sideways
+                Arm a = new Arm(1, flipped, roll);
+                a.go(20, 0, 0, -1);                                // turn the arm to the right
+                assert a.r.x > 300 && Math.abs(a.r.y) < a.r.x/10 : flipped+" "+roll+" "+a.r.x+" "+a.r.y;
+                a = new Arm(1, flipped, roll);
+                a.go(20, 0, -1, 0);                                // raise the hand
+                assert a.r.y < -300 && Math.abs(a.r.x) < -a.r.y/10 : flipped+" "+roll+" "+a.r.x+" "+a.r.y;
+                a = new Arm(1, flipped, roll);
+                a.go(20, 2, 0, 0);                                 // roll the wrist only
+                assert Math.abs(a.r.x)+Math.abs(a.r.y) < 25 : a.r.x+" "+a.r.y;
+            }
+        new Arm(1, false, 0).go(100, .01, .01, .01).r.still();     // tremor and drift
+        Arm tap = new Arm(1, false, 0);
+        tap.go(10, new double[]{0, 2, 2}, true);                   // shaken by a finger
+        tap.r.still();
+        Arm down = new Arm(1, false, 0);
+        down.go(75, 0, 1, 0);                                      // lower the arm: 86 degrees
+        int x = down.r.x, y = down.r.y;
+        down.go(20, 0, 0, 1);
+        eq(x, down.r.x); eq(y, down.r.y);
+        Arm stall = new Arm(1, false, 0);
+        stall.r.open = false; stall.go(150, 0, 0, -2);
+        stall.r.open = true; stall.air.flush(stall.r);
+        assert stall.r.x <= 500 : "a stall must not fling the cursor";
+        Arm fast = new Arm(2, false, 0).go(20, 0, 0, -1), slow = new Arm(1, false, 0).go(20, 0, 0, -1);
+        assert Math.abs(fast.r.x-2*slow.r.x) < 5;
     }
 
     // -- Live -------------------------------------------------------------------------------
@@ -291,7 +343,8 @@ public final class Tests {
         int volume = call(200, done -> r.send(host, token, Action.UP, done)).getInt("volume");
         assert polled.await(5, TimeUnit.SECONDS);
         eq(volume-4, call(200, done -> r.send(host, token, Action.DOWN, done)).getInt("volume"));
-        for (Action a : new Action[]{Action.PLAY, Action.NEXT, Action.PREV, Action.FORWARD, Action.BACK, Action.FULL})
+        for (Action a : new Action[]{Action.PLAY, Action.NEXT, Action.PREV, Action.FORWARD, Action.BACK, Action.FULL,
+                Action.TAB_PREV, Action.TAB_NEXT, Action.TAB_CLOSE, Action.TAB_RESTORE, Action.PAGE_BACK, Action.PAGE_FORWARD})
             call(200, done -> r.send(host, token, a, done));
 
         BlockingQueue<String> events = new LinkedBlockingQueue<>();

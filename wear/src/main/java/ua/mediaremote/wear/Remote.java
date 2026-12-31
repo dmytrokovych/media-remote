@@ -16,6 +16,9 @@ final class Remote {
         PLAY("media/play_pause"), NEXT("media/next"), PREV("media/previous"),
         FORWARD("media/seek_forward"), BACK("media/seek_backward"),
         FULL("media/fullscreen"), HOME("home"), CLICK("mouse/click"), RIGHT("mouse/click", "{\"button\":\"right\"}"),
+        TAB_PREV("browser/prev_tab"), TAB_NEXT("browser/next_tab"), TAB_CLOSE("browser/close_tab"),
+        TAB_RESTORE("keyboard/key", "{\"key\":\"t\",\"modifiers\":[\"ctrl\",\"shift\"]}"),
+        PAGE_BACK("browser/back"), PAGE_FORWARD("browser/forward"),
         UP("volume", "{\"delta\":4}"), DOWN("volume", "{\"delta\":-4}");
         final String path, body;
         Action(String path) { this(path, "{}"); }
