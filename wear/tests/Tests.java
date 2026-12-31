@@ -27,6 +27,7 @@ public final class Tests {
         if (args.length == 2) {
             live(args[0], args[1]);
             System.out.println("Live server tests passed");
+            System.exit(0); // do not wait for OkHttp's idle threads
         }
     }
 

@@ -218,8 +218,8 @@ public final class MainActivity extends Activity implements SensorEventListener 
 
     private void pressed() {
         lineAt = SystemClock.elapsedRealtime();
-        buzz(18);
         nextCommand();
+        buzz(18);
     }
 
     private void nextCommand() {
@@ -257,9 +257,14 @@ public final class MainActivity extends Activity implements SensorEventListener 
         turn = 0;
     }
 
+    private static final java.util.concurrent.ExecutorService HAPTICS =
+        java.util.concurrent.Executors.newSingleThreadExecutor();
+
     private void buzz(int ms) {
-        if (foreground && hasWindowFocus())
-            getSystemService(Vibrator.class).vibrate(VibrationEffect.createOneShot(ms, 110));
+        if (!foreground || !hasWindowFocus()) return;
+        Vibrator vibrator = getSystemService(Vibrator.class);
+        // A system call that can take a while: never let it hold back the cursor or a command.
+        HAPTICS.execute(() -> vibrator.vibrate(VibrationEffect.createOneShot(ms, 110)));
     }
 
     private void updateVolume(JSONObject data) {
@@ -473,7 +478,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
             hint("");
         });
         if (pin) icon(Icon.BACK,"Назад",77,211,32,PANEL,this::onBackPressed);
-        dial.button(pin ? "Підключити" : "Далі",pin ? 141 : 142,211,pin ? 88 : 74,32,ACCENT,13,() -> {
+        dial.button(pin ? "Підключити" : "Далі",pin ? 141 : 142,211,pin ? 90 : 74,32,ACCENT,pin ? 12 : 13,() -> {
             if (pin) pair();
             else {
                 String ip = Remote.address(input);
@@ -629,7 +634,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         stopInput();
         status.setText("З’єднуюсь знову…");
         status.setTextColor(RED);
-        ui.postDelayed(reopen, 700);
+        ui.postDelayed(reopen, pointerFailures == 1 ? 100 : 700);
         check();
     }
     private final Runnable reopen = () -> {
