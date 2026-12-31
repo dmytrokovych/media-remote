@@ -335,7 +335,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
 
     private void keypad() {
         boolean pin = page == Page.PIN;
-        input = pin ? "" : host.replaceFirst(":8765$", "");
+        input = pin ? "" : host.isEmpty() ? "192.168." : host.replaceFirst(":8765$", "");
         status = dial.label("",120,19,120,11,MINT);
         field = dial.label("",120,40,164,14,WHITE);
         hint("");
