@@ -9,26 +9,31 @@ final class Pad {
         boolean send(int dx, int dy, int wheel);
     }
     private enum Mode { IDLE, TAP, MOVE, RING, BLOCKED }
+    // 120 units = the radius. Fingers wobble on a small screen, so a tap may drift by SLOP.
+    private static final double SLOP = 6, RIM_SLOP = 16, RIM = 107;
+    static final long TAP_MS = 450, HOLD_MS = 550, ROTARY_GUARD_MS = 260, MOVE_TTL = 150, WHEEL_TTL = 400;
     private Mode mode = Mode.IDLE;
     private double startX, startY, x, y, angle, dx, dy, wheel;
-    private long downAt, lastRotary = -1000, lastSample;
+    private long downAt, lastRotary = -1000, lastMove, lastWheel;
     private final boolean fallback;
-    private final double speed;
+    private final double speed, scroll;
     private final Sink sink;
-    private boolean edge;
+    private boolean edge, rim;
 
-    Pad(boolean fallback, double speed, Sink sink) {
+    Pad(boolean fallback, double speed, double scroll, Sink sink) {
         this.fallback = fallback;
         this.speed = speed;
+        this.scroll = scroll;
         this.sink = sink;
     }
 
     void down(double px, double py, long now) {
-        mode = now - lastRotary < 260 ? Mode.BLOCKED : Mode.TAP;
+        mode = now - lastRotary < ROTARY_GUARD_MS ? Mode.BLOCKED : Mode.TAP;
         downAt = now;
         startX = x = px;
         startY = y = py;
-        edge = fallback && hypot(px,py) >= 107;
+        rim = hypot(px,py) >= RIM;
+        edge = fallback && rim;
         angle = atan2(py,px);
     }
 
@@ -36,36 +41,49 @@ final class Pad {
         if (mode == Mode.IDLE || mode == Mode.BLOCKED) return;
         if (mode == Mode.TAP) {
             double distance = hypot(px-startX, py-startY);
-            if (distance < 4) return;
+            if (distance < SLOP) return;
             double radius = hypot(px,py);
-            double radial = abs(radius - hypot(startX,startY));
-            mode = edge && radius > 98 && radial < .62*distance ? Mode.RING : Mode.MOVE;
+            boolean along = radius > 98 && abs(radius - hypot(startX,startY)) < .62*distance;
+            // Sliding along the rim is probably the start of a bezel turn: wait for its event.
+            if (rim && !edge && along && distance < RIM_SLOP) return;
+            mode = edge && along ? Mode.RING : Mode.MOVE;
+            if (mode == Mode.MOVE) {
+                // Continue from the slop boundary so the cursor does not jump.
+                double slop = rim && !edge && along ? RIM_SLOP : SLOP;
+                x = startX + (px-startX)*slop/distance;
+                y = startY + (py-startY)*slop/distance;
+            }
         }
         expire(now);
         if (mode == Mode.RING) {
             if (hypot(px,py) < 92) { mode = Mode.BLOCKED; return; }
             double a = atan2(py,px);
             double turn = atan2(sin(a-angle), cos(a-angle));
-            if (abs(turn) < .7) wheel += turn*120/toRadians(18);
+            if (abs(turn) < .7) wheel += scroll*turn*120/toRadians(18);
             angle = a;
+            lastWheel = now;
         } else {
             double gain = speed * (1.45 + min(hypot(px-x, py-y), 14)*.23);
             dx += (px-x)*gain;
             dy += (py-y)*gain;
+            lastMove = now;
         }
         x = px;
         y = py;
-        lastSample = now;
     }
 
     Action up(double px, double py, long now) {
         move(px,py,now);
-        boolean tap = mode == Mode.TAP && !edge && now-lastRotary >= 260;
+        boolean tap = mode == Mode.TAP && !edge && now-lastRotary >= ROTARY_GUARD_MS;
         mode = Mode.IDLE;
-        if (!tap) return null;
-        long duration = now-downAt;
-        if (duration >= 520) return Action.RIGHT;
-        return duration <= 300 ? Action.CLICK : null;
+        return tap && now-downAt <= TAP_MS ? Action.CLICK : null;
+    }
+
+    /** Fires once while the finger is still down, so the vibration tells when to let go. */
+    Action held(long now) {
+        if (mode != Mode.TAP || edge || now-downAt < HOLD_MS) return null;
+        mode = Mode.BLOCKED;
+        return Action.RIGHT;
     }
 
     void rotary(float axis, long now) {
@@ -74,9 +92,9 @@ final class Pad {
         // Android reports positive for up. Server dy is positive for down.
         if (mode == Mode.RING) wheel = 0;
         mode = Mode.BLOCKED;
-        lastRotary = lastSample = now;
+        lastRotary = lastWheel = now;
         dx = dy = 0;
-        wheel -= axis*120;
+        wheel -= scroll*axis*120;
     }
 
     void cancel() {
@@ -85,7 +103,9 @@ final class Pad {
     }
 
     private void expire(long now) {
-        if (now-lastSample > 85) dx = dy = wheel = 0;
+        // A bezel step is one event, so it may wait longer for a slow link than a cursor sample.
+        if (now-lastMove > MOVE_TTL) dx = dy = 0;
+        if (now-lastWheel > WHEEL_TTL) wheel = 0;
     }
 
     // One bounded delta per frame. Never carry movement past a stalled link.

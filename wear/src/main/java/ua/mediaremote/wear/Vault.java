@@ -18,7 +18,8 @@ final class Vault {
 
     Vault(Context context) { prefs = context.getSharedPreferences("pairing", 0); }
     String host() { return prefs.getString("host", ""); }
-    void clear() { prefs.edit().clear().apply(); }
+    // The address is not a secret: keep it so that pairing again only needs the PIN.
+    void clear() { prefs.edit().remove("iv").remove("data").apply(); }
 
     private SecretKey key() throws Exception {
         KeyStore store = KeyStore.getInstance("AndroidKeyStore");
@@ -45,7 +46,7 @@ final class Vault {
     }
 
     String read() {
-        if (!host().equals(Remote.address(host()))) return null;
+        if (!prefs.contains("data") || !host().equals(Remote.address(host()))) return null;
         try {
             Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
             byte[] iv = Base64.decode(prefs.getString("iv", ""), Base64.NO_WRAP);

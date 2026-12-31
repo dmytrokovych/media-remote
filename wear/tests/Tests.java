@@ -1,0 +1,314 @@
+package ua.mediaremote.wear;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.*;
+import javax.net.SocketFactory;
+import org.json.JSONObject;
+import static ua.mediaremote.wear.Remote.Action;
+
+/** Plain-JVM checks, run by build.sh with -ea. Pass HOST:PORT PIN to also drive a --dummy server. */
+public final class Tests {
+    public static void main(String[] args) throws Exception {
+        boolean on = false;
+        assert on = true;
+        if (!on) throw new IllegalStateException("run with -ea");
+        addresses();
+        confirmations();
+        taps();
+        moves();
+        rotary();
+        ring();
+        gestures();
+        everyday();
+        air();
+        System.out.println("Unit tests passed");
+        if (args.length == 2) {
+            live(args[0], args[1]);
+            System.out.println("Live server tests passed");
+        }
+    }
+
+    static void eq(Object want, Object got) {
+        if (want == null ? got != null : !want.equals(got)) throw new AssertionError("want " + want + ", got " + got);
+    }
+
+    // -- Remote ---------------------------------------------------------------------------
+
+    static void addresses() {
+        eq("192.168.0.5:8765", Remote.address(" 192.168.0.5 "));
+        eq("10.0.2.2:9000", Remote.address("http://10.0.2.2:9000/"));
+        eq("172.31.1.1:8765", Remote.address("172.31.1.1"));
+        for (String bad : new String[]{"", "8.8.8.8", "127.0.0.1", "172.32.0.1", "192.168.0.256", "192.168.01.5",
+                "192.168.0.5:0", "192.168.0.5:65536", "192.168.0", "pc.local", "https://192.168.0.5",
+                "192.168.0.5@evil.example", "192.168.0.5/x"}) eq(null, Remote.address(bad));
+    }
+
+    static void confirmations() {
+        assert Remote.confirmed("pair", new JSONObject("{\"token\":\"abcdefghijklmnop\"}"));
+        assert !Remote.confirmed("pair", new JSONObject("{\"token\":\"x\"}"));
+        assert Remote.confirmed("media/next", new JSONObject("{\"ok\":true}"));
+        assert !Remote.confirmed("media/next", new JSONObject("{\"ok\":\"true\"}"));
+        assert Remote.confirmed("state", new JSONObject("{\"volume\":5,\"muted\":false,\"supported\":true}"));
+        assert !Remote.confirmed("volume", new JSONObject("{\"ok\":true}"));
+    }
+
+    // -- Pad ------------------------------------------------------------------------------
+
+    static final class Rig implements Pad.Sink {
+        int x, y, wheel, sends;
+        boolean open = true;
+        final Pad pad;
+        Rig(boolean ring, double speed, double scroll) { pad = new Pad(ring, speed, scroll, this); }
+        Rig() { this(false, 1, 1); }
+        public boolean send(int dx, int dy, int w) {
+            if (!open) return false;
+            x += dx; y += dy; wheel += w; sends++;
+            return true;
+        }
+        void still() { eq(0, x); eq(0, y); eq(0, wheel); }
+    }
+
+    static void taps() {
+        Rig r = new Rig();
+        r.pad.down(0, 0, 1000);
+        r.pad.move(3, 2, 1040);                     // finger wobble
+        eq(null, r.pad.held(1060));
+        eq(Action.CLICK, r.pad.up(3, 2, 1080));
+        r.pad.flush(1090);
+        r.still();
+
+        r.pad.down(0, 0, 2000);                     // hold: right click once, then nothing on release
+        eq(null, r.pad.held(2500));
+        eq(Action.RIGHT, r.pad.held(2560));
+        eq(null, r.pad.held(2600));
+        r.pad.move(60, 0, 2650);
+        eq(null, r.pad.up(60, 0, 2700));
+        r.pad.flush(2705);
+        r.still();
+
+        r.pad.down(0, 0, 3000);                     // drag, even back to the start, is not a click
+        r.pad.move(30, 0, 3050);
+        eq(null, r.pad.held(3700));
+        eq(null, r.pad.up(0, 0, 3750));
+
+        r.pad.down(0, 0, 5000);                     // cancelled stroke
+        r.pad.cancel();
+        eq(null, r.pad.held(5600));
+        eq(null, r.pad.up(0, 0, 5601));
+        eq(null, r.pad.up(0, 0, 5700));             // stray up
+    }
+
+    static void moves() {
+        Rig r = new Rig();
+        r.pad.down(0, 0, 1000);
+        r.pad.move(7, 0, 1016);
+        r.pad.flush(1017);
+        assert r.x >= 1 && r.x < 5 : "no jump when leaving the tap zone: " + r.x;
+        for (int i = 1; i <= 10; i++) { r.pad.move(7+i*4, 0, 1016+i*16); r.pad.flush(1017+i*16); }
+        assert r.x > 60 && r.y == 0 : r.x;
+
+        Rig fast = new Rig(false, 2, 1), slow = new Rig(false, .5, 1);
+        for (Rig s : new Rig[]{fast, slow}) {
+            s.pad.down(0, 0, 1000); s.pad.move(0, -40, 1016); s.pad.flush(1017);
+        }
+        assert fast.y < 3*slow.y && slow.y < 0;
+
+        Rig stall = new Rig();                      // movement gathered during a stall is dropped
+        stall.open = false;
+        stall.pad.down(0, 0, 1000); stall.pad.move(50, 0, 1016); stall.pad.flush(1017);
+        stall.open = true;
+        stall.pad.flush(1016+Pad.MOVE_TTL+1);
+        stall.still();
+    }
+
+    static void rotary() {
+        Rig r = new Rig();
+        r.pad.rotary(-1, 1000);                     // clockwise: Android gives a negative axis, page goes down
+        r.pad.flush(1010);
+        eq(120, r.wheel);
+        r.pad.flush(1020);
+        eq(120, r.wheel);                           // once
+        r.pad.rotary(1, 1100); r.pad.flush(1110);
+        eq(0, r.wheel);
+        r.pad.rotary(Float.NaN, 1120); r.pad.rotary(0, 1130); r.pad.flush(1140);
+        eq(0, r.wheel);
+
+        r.pad.down(110, 0, 1200);                   // touch right after a turn is the bezel, not a click
+        r.pad.move(100, 40, 1230);
+        eq(null, r.pad.held(1900));
+        eq(null, r.pad.up(100, 40, 1240));
+        r.pad.flush(1241);
+        eq(0, r.x);
+
+        r.pad.down(112, 0, 3000);                   // touch that begins on the bezel, before its event
+        r.pad.move(111, 12, 3020); r.pad.flush(3021);
+        eq(0, r.x); eq(0, r.y);
+        r.pad.rotary(-1, 3030);
+        r.pad.move(100, 40, 3050); r.pad.flush(3051);
+        eq(0, r.x); eq(0, r.y); eq(120, r.wheel);
+        eq(null, r.pad.up(100, 40, 3500));
+
+        Rig busy = new Rig();                       // steps survive a slow acknowledgement, in one message
+        busy.open = false;
+        busy.pad.rotary(-1, 1000); busy.pad.flush(1001);
+        busy.pad.rotary(-1, 1150); busy.pad.flush(1151);
+        busy.open = true;
+        busy.pad.flush(1300);
+        eq(240, busy.wheel); eq(1, busy.sends);
+        busy.open = false;                          // but not a lost link
+        busy.pad.rotary(-1, 2000); busy.pad.flush(2001);
+        busy.open = true;
+        busy.pad.flush(2000+Pad.WHEEL_TTL+1);
+        eq(240, busy.wheel);
+
+        Rig half = new Rig(false, 1, .5);
+        half.pad.rotary(-1, 1000); half.pad.flush(1001);
+        eq(60, half.wheel);
+    }
+
+    static void ring() {
+        Rig r = new Rig(true, 1, 1);
+        r.pad.down(112, 0, 1000);
+        for (int deg = 3; deg <= 90; deg += 3) {
+            double a = Math.toRadians(deg);
+            r.pad.move(112*Math.cos(a), 112*Math.sin(a), 1000+deg*5);
+            r.pad.flush(1001+deg*5);
+        }
+        eq(null, r.pad.up(0, 112, 1460));
+        assert r.wheel > 500 && r.wheel <= 610 && r.x == 0 && r.y == 0 : r.wheel;
+
+        r = new Rig(true, 1, 1);                    // inward from the rim is a normal drag
+        r.pad.down(112, 0, 1000); r.pad.move(80, 0, 1016); r.pad.flush(1017);
+        assert r.x < 0 && r.wheel == 0;
+
+        r = new Rig(true, 1, 1);                    // a real bezel event wins over the touch ring
+        r.pad.down(112, 0, 1000); r.pad.move(108, 30, 1016);
+        r.pad.rotary(-1, 1018); r.pad.move(90, 66, 1030); r.pad.flush(1031);
+        eq(120, r.wheel);
+    }
+
+    // -- Motion: synthetic, 50 Hz. Real wrists are not simulated by this. --------------------
+
+    static final class Wrist {
+        final Motion m = new Motion();
+        final List<Action> seen = new ArrayList<>();
+        long t = 1000;
+        void go(int n, double ax, double ay, double az, double gx, double gy, double gz) {
+            for (int i = 0; i < n; i++) {
+                Action a = m.sample(t += 20, (float)ax, (float)ay, (float)(9.81+az), (float)gx, (float)gy, (float)gz);
+                if (a != null) seen.add(a);
+            }
+        }
+        Wrist rest() { go(110, 0, 0, 0, 0, 0, 0); return this; }
+        void expect(Action... want) { eq(java.util.Arrays.asList(want), seen); }
+    }
+
+    static void gestures() {
+        for (int s : new int[]{1, -1}) {
+            Wrist w = new Wrist().rest();
+            assert w.m.calibrated();
+            w.go(4, 11*s, 0, 0, 0, 0, 0); w.go(3, -7*s, 0, 0, 0, 0, 0);
+            w.rest();
+            w.expect(s > 0 ? Action.NEXT : Action.PREV);
+
+            w = new Wrist().rest();
+            w.go(12, 0, 0, 0, 3*s, 0, 0);
+            w.expect(s > 0 ? Action.UP : Action.DOWN);
+            w.go(12, 0, 0, 0, -3*s, 0, 0);          // the way back is swallowed by the cooldown
+            w.rest();
+            w.expect(s > 0 ? Action.UP : Action.DOWN);
+        }
+        Wrist w = new Wrist().rest();
+        w.go(3, 0, 0, 13, 0, 0, 0); w.go(6, 0, 0, 0, 0, 0, 0); w.go(3, 0, 0, 13, 0, 0, 0);
+        w.rest();
+        w.expect(Action.PLAY);
+    }
+
+    static void everyday() {
+        Wrist w = new Wrist();                      // never still: never armed
+        w.go(300, 11, 0, 0, 1, 0, 0);
+        assert !w.m.calibrated();
+        w.expect();
+        w = new Wrist().rest(); w.go(3, 0, 0, 13, 0, 0, 0); w.rest(); w.expect();     // one knock
+        w = new Wrist().rest(); w.go(40, 7, 0, -3, 0, 0, 0); w.rest(); w.expect();    // sustained tilt
+        w = new Wrist().rest(); w.go(20, 0, 0, 0, 2, 2, 2); w.rest(); w.expect();     // raising the arm
+        w = new Wrist().rest(); w.go(60, 0, 0, 0, .5, 0, 0); w.expect();              // slow turn
+        java.util.Random random = new java.util.Random(8);
+        w = new Wrist().rest();                     // walking-like sway
+        for (int i = 0; i < 3000; i++) {
+            double p = i*.02*2*Math.PI;
+            w.go(1, 2.5*Math.sin(p)+random.nextGaussian()*.4, 1.5*Math.cos(p), 3*Math.sin(2*p),
+                .8*Math.sin(p), 1.2*Math.cos(p), .7*Math.sin(p));
+        }
+        w.expect();
+    }
+
+    static void air() {
+        Rig r = new Rig();
+        Motion.Air air = new Motion.Air();
+        for (int i = 0; i < 25; i++) { air.sample(1000+i*20, 0, .05f); air.flush(r); }
+        r.still();                                  // tremor
+        for (int i = 25; i < 50; i++) { air.sample(1000+i*20, 0, 1); air.flush(r); }
+        assert r.x > 100 && r.y == 0 : r.x;
+        int before = r.x;
+        r.open = false;
+        for (int i = 50; i < 500; i++) { air.sample(1000+i*20, 0, 5); air.flush(r); }
+        r.open = true; air.flush(r);
+        assert r.x-before <= 300 : "a stall must not fling the cursor";
+    }
+
+    // -- Live -------------------------------------------------------------------------------
+
+    static JSONObject call(int want, java.util.function.Function<Remote.Result, Boolean> start) throws Exception {
+        BlockingQueue<Object[]> answers = new LinkedBlockingQueue<>();
+        assert start.apply((code, data) -> answers.add(new Object[]{code, data}));
+        Object[] a = answers.poll(6, TimeUnit.SECONDS);
+        assert a != null : "no answer";
+        eq(want, a[0]);
+        return (JSONObject) a[1];
+    }
+
+    static void live(String host, String pin) throws Exception {
+        Remote r = new Remote(SocketFactory.getDefault());
+        call(401, done -> r.pair(host, pin.equals("000000") ? "000001" : "000000", done));
+        String token = call(200, done -> r.pair(host, pin, done)).getString("token");
+        call(401, done -> r.send(host, "not-the-right-token", null, done));
+        call(200, done -> r.send(host, token, null, done));
+        Thread.sleep(6200);                         // the server has closed its idle connection by now
+        call(200, done -> r.send(host, token, null, done));
+
+        // A poll in flight must not swallow a button.
+        CountDownLatch polled = new CountDownLatch(1);
+        assert r.send(host, token, null, (c, d) -> polled.countDown());
+        int volume = call(200, done -> r.send(host, token, Action.UP, done)).getInt("volume");
+        assert polled.await(5, TimeUnit.SECONDS);
+        eq(volume-4, call(200, done -> r.send(host, token, Action.DOWN, done)).getInt("volume"));
+        for (Action a : new Action[]{Action.PLAY, Action.NEXT, Action.PREV, Action.FORWARD, Action.BACK, Action.FULL})
+            call(200, done -> r.send(host, token, a, done));
+
+        BlockingQueue<String> events = new LinkedBlockingQueue<>();
+        Remote.PointerStatus listener = new Remote.PointerStatus() {
+            public void changed(boolean ready) { events.add(ready ? "ready" : "lost"); }
+            public void clicked() { events.add("clicked"); }
+        };
+        Remote.Pointer p = r.pointer(host, token, listener);
+        eq("ready", events.poll(5, TimeUnit.SECONDS));
+        assert p.move(11, -7, 0, now());
+        assert !p.move(1, 1, 0, now()) : "gate";
+        assert p.click(Action.CLICK, now()) : "a click may follow a move at once";
+        eq("clicked", events.poll(5, TimeUnit.SECONDS));
+        assert p.move(0, 0, 120, now());
+        assert p.click(Action.RIGHT, now());
+        eq("clicked", events.poll(5, TimeUnit.SECONDS));
+        Remote.Pointer second = r.pointer(host, token, listener);   // replaces the first
+        eq("ready", events.poll(5, TimeUnit.SECONDS));
+        assert !p.move(99, 99, 0, now()) && !p.click(Action.CLICK, now()) : "old session is dead";
+        second.stop();
+        r.pointer(host, "not-the-right-token", listener);
+        eq("lost", events.poll(5, TimeUnit.SECONDS));
+        r.close();
+        assert !r.send(host, token, null, (c, d) -> {}) : "closed";
+    }
+    static long now() { return System.nanoTime()/1000000; }
+}

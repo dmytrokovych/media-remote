@@ -90,7 +90,7 @@ final class Motion {
     static final class Air {
         private float x, y;
         private long last;
-        int dx, dy;
+        private float dx, dy;
         void sample(long time, float gx, float gy) {
             long dt = time - last;
             last = time;
@@ -100,8 +100,15 @@ final class Motion {
             }
             x = smooth(x, gy);
             y = smooth(y, gx);
-            dx = round(x * min(dt, 30) * .55f);
-            dy = round(y * min(dt, 30) * .55f);
+            dx += x * min(dt, 30) * .55f;
+            dy += y * min(dt, 30) * .55f;
+        }
+        // Samples between two acknowledgements add up, but bounded, so a stall cannot fling the cursor.
+        void flush(Pad.Sink sink) {
+            dx = max(-300, min(300, dx));
+            dy = max(-300, min(300, dy));
+            int sx = round(dx), sy = round(dy);
+            if ((sx != 0 || sy != 0) && sink.send(sx, sy, 0)) { dx -= sx; dy -= sy; }
         }
         private float smooth(float old, float raw) {
             return abs(raw) < .14f ? 0 : .58f*old + .42f*raw;

@@ -2,6 +2,7 @@ package ua.mediaremote.wear;
 
 import java.io.IOException;
 import java.net.Proxy;
+import java.util.ArrayDeque;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -42,14 +43,18 @@ final class Remote {
     }
 
     private final OkHttpClient client;
-    private Call pending;
+    // The background state poll has its own slot, so it never swallows a button press.
+    private Call pending, poll;
     private boolean closed;
     private Pointer pointer;
 
     Remote(SocketFactory wifi) {
         client = new OkHttpClient.Builder().socketFactory(wifi).proxy(Proxy.NO_PROXY)
-            .connectTimeout(1500, TimeUnit.MILLISECONDS).callTimeout(2600, TimeUnit.MILLISECONDS)
-            .readTimeout(2, TimeUnit.SECONDS).writeTimeout(1, TimeUnit.SECONDS)
+            .connectTimeout(2500, TimeUnit.MILLISECONDS).callTimeout(4, TimeUnit.SECONDS)
+            .readTimeout(3, TimeUnit.SECONDS).writeTimeout(1, TimeUnit.SECONDS)
+            // The server closes idle connections after 5 s. Drop them first: a request on a
+            // connection the server just closed would fail and is never retried.
+            .connectionPool(new ConnectionPool(2, 3, TimeUnit.SECONDS))
             .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false).build();
     }
 
@@ -64,12 +69,14 @@ final class Remote {
     }
 
     private synchronized boolean request(String host, String token, String path, String body, Result result) {
-        if (closed || pending != null || !host.equals(address(host))) return false;
+        boolean state = "state".equals(path);
+        if (closed || (state ? poll : pending) != null || !host.equals(address(host))) return false;
         Request.Builder req = new Request.Builder().url("http://" + host + "/api/" + path);
         if (token != null) req.header("Authorization", "Bearer " + token);
         if (body != null) req.post(RequestBody.create(body, MediaType.get("application/json")));
-        pending = client.newCall(req.build());
-        pending.enqueue(new Callback() {
+        Call started = client.newCall(req.build());
+        if (state) poll = started; else pending = started;
+        started.enqueue(new Callback() {
             public void onFailure(Call call, IOException e) { finish(call, 0, null); }
             public void onResponse(Call call, Response response) {
                 int status = response.code();
@@ -84,8 +91,8 @@ final class Remote {
             }
             private void finish(Call call, int code, JSONObject data) {
                 synchronized (Remote.this) {
-                    if (closed || pending != call) return;
-                    pending = null;
+                    if (closed) return;
+                    if (state) poll = null; else pending = null;
                 }
                 result.done(code, data);
             }
@@ -106,13 +113,18 @@ final class Remote {
     synchronized void close() {
         closed = true;
         if (pending != null) pending.cancel();
+        if (poll != null) poll.cancel();
         if (pointer != null) pointer.stop();
         client.connectionPool().evictAll();
     }
 
     // One move at a time. The server processes WS messages in order, so pong
     // releases the gate. Late samples are lost, including while reconnecting.
-    interface PointerStatus { void changed(boolean ready); }
+    // Clicks use the same socket, so they always land after the preceding move.
+    interface PointerStatus {
+        void changed(boolean ready);
+        default void clicked() {}
+    }
 
     synchronized Pointer pointer(String host, String token, PointerStatus listener) {
         if (closed || !host.equals(address(host))) throw new IllegalStateException();
@@ -126,8 +138,13 @@ final class Remote {
         private final String token;
         private final PointerStatus listener;
         private WebSocket socket;
-        private boolean ready, stopped;
-        private long waitingSince;
+        private boolean ready, stopped, rejected;
+        private static final class Ping {
+            final long at;
+            final boolean click;
+            Ping(long at, boolean click) { this.at = at; this.click = click; }
+        }
+        private final ArrayDeque<Ping> pings = new ArrayDeque<>();
 
         Pointer(String token, PointerStatus listener) {
             this.token = token;
@@ -147,8 +164,10 @@ final class Remote {
                     ready = true;
                     listener.changed(true);
                 } else if ("pong".equals(type)) {
-                    waitingSince = 0;
-                } else if ("error".equals(type)) fail();
+                    Ping done = pings.poll();
+                    if (done != null && done.click && !rejected) listener.clicked();
+                    rejected = false;
+                } else if ("error".equals(type)) rejected = true; // one command, the link is fine
             } catch (Exception e) { fail(); }
         }
         @Override public void onClosing(WebSocket ws, int code, String reason) { fail(); }
@@ -161,22 +180,30 @@ final class Remote {
         }
         synchronized void stop() {
             stopped = true;
-            socket.cancel();
+            if (socket != null) socket.cancel();
         }
         synchronized boolean healthy(long now) {
-            return ready && !stopped && (waitingSince == 0 || now - waitingSince < 600);
+            return ready && !stopped && waiting(now) < 2000;
         }
-        synchronized boolean move(int x, int y, int wheel, long now) {
-            if (!healthy(now) || waitingSince != 0 || (x == 0 && y == 0 && wheel == 0)) return false;
-            waitingSince = now;
-            String event = wheel == 0
-                ? "{\"t\":\"move\",\"dx\":" + limit(x) + ",\"dy\":" + limit(y) + "}"
-                : "{\"t\":\"scroll\",\"dy\":" + Math.max(-480, Math.min(480, wheel)) + "}";
-            if (socket.send(event)
-                && socket.send("{\"t\":\"ping\"}")) return true;
+        private long waiting(long now) { return pings.isEmpty() ? 0 : now - pings.peek().at; }
+        private boolean transmit(String event, boolean click, long now) {
+            pings.add(new Ping(now, click));
+            if (socket.send(event) && socket.send("{\"t\":\"ping\"}")) return true;
             fail();
             return false;
         }
-        private static int limit(int n) { return Math.min(140, Math.max(-140, n)); }
+        /** A click is refused, not delayed, when the link stalls. */
+        synchronized boolean click(Action action, long now) {
+            if (!ready || stopped || pings.size() > 3 || waiting(now) > 400) return false;
+            return transmit("{\"t\":\"click\",\"button\":\"" + (action == Action.RIGHT ? "right" : "left") + "\"}",
+                true, now);
+        }
+        synchronized boolean move(int x, int y, int wheel, long now) {
+            if (!ready || stopped || !pings.isEmpty() || (x == 0 && y == 0 && wheel == 0)) return false;
+            return transmit(wheel == 0
+                ? "{\"t\":\"move\",\"dx\":" + limit(x, 600) + ",\"dy\":" + limit(y, 600) + "}"
+                : "{\"t\":\"scroll\",\"dy\":" + limit(wheel, 1200) + "}", false, now);
+        }
+        private static int limit(int n, int max) { return Math.min(max, Math.max(-max, n)); }
     }
 }
