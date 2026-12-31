@@ -36,6 +36,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private long pointerStart, pointerReadyAt;
     private int pointerFailures;
     private long commands, lastInput;
+    private int missed;
     private boolean pointerReady;
     private Motion.Air air;
     private TextView airButton;
@@ -153,16 +154,20 @@ public final class MainActivity extends Activity implements SensorEventListener 
         r.send(host, token, null, (code, data) -> ui.post(() -> {
             if (remote != r || token == null) return;
             if (code != 200) {
-                // A short Wi-Fi stall: the touchpad has its own retries, do not leave it here.
-                if (code != 0 || !pointing()) failed(code);
+                // A short Wi-Fi stall: the touchpad has its own retries, other screens get one more try.
+                if (code == 0 && pointing()) return;
+                if (code == 0 && online && ++missed < 2) { nextCheck = SystemClock.elapsedRealtime()+700; return; }
+                failed(code);
                 return;
             }
+            missed = 0;
             online = true;
             nextCheck = SystemClock.elapsedRealtime()+6000;
             // A volume press made meanwhile knows better than this older answer.
             if (before == commands) updateVolume(data);
             if (page == Page.WAIT || page == Page.OFFLINE) {
-                if (resume != Page.MAIN) openPointer(resume); else show(Page.MAIN);
+                pointerFailures = 0;
+                show(resume);
             }
         }));
     }
@@ -237,10 +242,12 @@ public final class MainActivity extends Activity implements SensorEventListener 
 
     private void show(Page next) {
         stopInput();
-        // After a lost connection go back to the touchpad: a finger that is still moving
-        // there must not land on the buttons of the main screen.
+        // After a lost connection go back to the same screen: a finger that is still moving
+        // on the touchpad must not land on the buttons of the main screen.
         if (next != Page.WAIT && next != Page.OFFLINE) resume = Page.MAIN;
-        else if (pointing()) resume = page; // Air Mouse comes back paused
+        else if (page == Page.ACTIVE) resume = Page.HELP; // gestures and Air Mouse need a new start
+        else if (page != null && page != Page.WAIT && page != Page.OFFLINE && page != Page.IP && page != Page.PIN)
+            resume = page;
         page = next;
         dial.removeAllViews();
         dial.swipeBack = pointing() ? null : this::onBackPressed;
@@ -334,12 +341,12 @@ public final class MainActivity extends Activity implements SensorEventListener 
                 break;
             case HELP:
                 title("Жести");
-                dial.label("Праворуч / ліворуч",120,63,200,15,WHITE);
-                dial.label("Наступне / попереднє",120,82,210,13,SOFT);
-                dial.label("Поворот — гучність",120,109,215,15,WHITE);
-                dial.label("Двічі струсни — пауза",120,132,215,15,WHITE);
-                dial.label("або відтворення",120,151,190,13,SOFT);
-                dial.button("Почати на 30 с",120,178,140,36,MINT,15,() -> show(Page.ACTIVE));
+                dial.label("Праворуч / ліворуч",120,57,200,15,WHITE);
+                dial.label("Наступне / попереднє",120,75,210,13,SOFT);
+                dial.label("Поворот — гучність",120,97,215,15,WHITE);
+                dial.label("Двічі струсни — пауза",120,118,215,15,WHITE);
+                dial.label("або відтворення",120,135,190,13,SOFT);
+                dial.button("Почати на 30 с",120,165,150,38,MINT,15,() -> show(Page.ACTIVE));
                 backButton();
                 break;
             case ACTIVE:
@@ -449,8 +456,8 @@ public final class MainActivity extends Activity implements SensorEventListener 
             dial.icon(Icon.RETURN,"Назад",92,204,38,this::onBackPressed);
             dial.button("Вкладки",152,204,68,36,PANEL,13,this::openTabs);
         } else {
-            airButton = dial.button("Старт",120,176,120,34,MINT,16,() -> { if (air == null) airStart(); else airPause(); });
-            backButton();
+            airButton = dial.button("Старт",146,192,94,40,MINT,16,() -> { if (air == null) airStart(); else airPause(); });
+            dial.icon(Icon.RETURN,"Назад",76,192,40,this::onBackPressed);
         }
         pointerStart = SystemClock.elapsedRealtime();
         if (remote == null) { offline("Немає Wi-Fi"); return; }
@@ -496,7 +503,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         }
         padUsed();
         airButton.setText("Пауза");
-        dial.surface(airButton, RED, 17);
+        dial.surface(airButton, RED, 20);
     }
 
     private void airPause() {
@@ -504,7 +511,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         air = null;
         if (airButton == null) return;
         airButton.setText("Старт");
-        dial.surface(airButton, MINT, 17);
+        dial.surface(airButton, MINT, 20);
     }
 
     private void freezeAir(int ms) { frozenUntil = SystemClock.elapsedRealtime()+ms; }
