@@ -21,6 +21,7 @@ public final class Tests {
         ring();
         gestures();
         everyday();
+        link();
         air();
         System.out.println("Unit tests passed");
         if (args.length == 2) {
@@ -114,12 +115,58 @@ public final class Tests {
         }
         assert fast.y < 3*slow.y && slow.y < 0;
 
+        int[] swipe = new int[2];                   // the same swipe at 60 and 120 samples a second
+        for (int k = 0; k < 2; k++) {
+            Rig s = new Rig();
+            int n = 12*(k+1);
+            s.pad.down(-90, 0, 1000);
+            for (int i = 1; i <= n; i++) { s.pad.move(-90+180.0*i/n, 0, 1000+192*i/n); s.pad.flush(1000+192*i/n); }
+            swipe[k] = s.x;
+        }
+        assert swipe[0] > 700 && Math.abs(swipe[0]-swipe[1]) < swipe[0]/8 : swipe[0] + " " + swipe[1];
+        Rig aim = new Rig();                        // slow aiming stays precise
+        aim.pad.down(0, 0, 1000);
+        for (int i = 1; i <= 100; i++) { aim.pad.move(i*.2, 0, 1000+i*16); aim.pad.flush(1000+i*16); }
+        assert aim.x > 14 && aim.x < 28 : aim.x;
+
         Rig stall = new Rig();                      // movement gathered during a stall is dropped
         stall.open = false;
         stall.pad.down(0, 0, 1000); stall.pad.move(50, 0, 1016); stall.pad.flush(1017);
         stall.open = true;
         stall.pad.flush(1016+Pad.MOVE_TTL+1);
         stall.still();
+    }
+
+    /** The link as the phone uses it: moves flow, a late pong stops them, a click never waits in line. */
+    static void link() {
+        List<String> sent = new ArrayList<>();
+        okhttp3.WebSocket ws = new okhttp3.WebSocket() {
+            public okhttp3.Request request() { return null; }
+            public long queueSize() { return 0; }
+            public boolean send(String s) { sent.add(s); return true; }
+            public boolean send(okio.ByteString b) { return false; }
+            public boolean close(int code, String reason) { return true; }
+            public void cancel() {}
+        };
+        int[] clicks = {0};
+        Remote.Pointer p = new Remote.Pointer("t", new Remote.PointerStatus() {
+            public void changed(boolean ready) {}
+            public void clicked() { clicks[0]++; }
+        });
+        p.attach(ws);
+        assert !p.move(1, 0, 0, 1000) : "not greeted yet";
+        p.onMessage(ws, "{\"t\":\"hello\"}");
+        for (int i = 0; i <= 15; i++) assert p.move(1, 0, 0, 1000+i*16);
+        eq(17, sent.size());                        // 16 moves, a single ping
+        assert !p.move(1, 0, 0, 1000+Remote.Pointer.LATE+1) : "a stalled link takes no moves";
+        assert p.click(Action.CLICK, 1300);
+        assert !p.click(Action.CLICK, 1401) : "nor late clicks";
+        assert p.healthy(2900) && !p.healthy(3001);
+        p.onMessage(ws, "{\"t\":\"pong\"}");
+        eq(0, clicks[0]);
+        p.onMessage(ws, "{\"t\":\"pong\"}");
+        eq(1, clicks[0]);
+        assert p.move(1, 0, 0, 1500);
     }
 
     static void rotary() {
@@ -355,7 +402,7 @@ public final class Tests {
         Remote.Pointer p = r.pointer(host, token, listener);
         eq("ready", events.poll(5, TimeUnit.SECONDS));
         assert p.move(11, -7, 0, now());
-        assert !p.move(1, 1, 0, now()) : "gate";
+        for (int i = 0; i < 20; i++) assert p.move(1, 1, 0, now()) : "moves are streamed";
         assert p.click(Action.CLICK, now()) : "a click may follow a move at once";
         eq("clicked", events.poll(5, TimeUnit.SECONDS));
         assert p.move(0, 0, 120, now());

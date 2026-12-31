@@ -10,15 +10,42 @@ import android.widget.*;
 
 /** Coordinates are proportional to a 240-unit round watch face. */
 final class Dial extends FrameLayout {
-    static final int MINT = 0xff81f4ca, WHITE = 0xfff0f7ff, SOFT = 0xffb1c2ce,
-        INK = 0xff0a1716, PANEL = 0xff1d2b37, GREEN = 0xff163a34, RED = 0xffffb29d;
+    // The palette of the phone remote on true black, which an OLED watch shows as unlit glass.
+    static final int ACCENT = 0xfff2a65a, WHITE = 0xfff6f2ec, SOFT = 0xffb8afa3,
+        INK = 0xff1d1208, PANEL = 0xff212127, TINT = 0xff3a2917, RED = 0xfff87171, OK = 0xff34d399;
     private final float scale;
+    private final Typeface font;
+    private final Paint arc = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private int level = -1;
 
     Dial(Context c, int diameter) {
         super(c);
         scale = diameter / 240f;
-        setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{0xff0f1c24, 0xff04080c, 0xff070e13}));
+        font = Typeface.createFromAsset(c.getAssets(), "montserrat.ttf");
+        setBackgroundColor(Color.BLACK);
+        setWillNotDraw(false);
+        setFocusableInTouchMode(true);
+        setDefaultFocusHighlightEnabled(false);
+        arc.setStyle(Paint.Style.STROKE);
+        arc.setStrokeCap(Paint.Cap.ROUND);
+        arc.setStrokeWidth(px(5));
+    }
+
+    /** Volume along the bezel that turns it; -1 hides the arc. */
+    void level(int percent) {
+        if (level == percent) return;
+        level = percent;
+        invalidate();
+    }
+
+    @Override protected void onDraw(Canvas c) {
+        super.onDraw(c);
+        if (level < 0) return;
+        float r = px(115), x = getWidth()/2f, y = getHeight()/2f;
+        arc.setColor(PANEL);
+        c.drawArc(x-r, y-r, x+r, y+r, 200, 140, false, arc);
+        arc.setColor(ACCENT);
+        if (level > 0) c.drawArc(x-r, y-r, x+r, y+r, 200, 1.4f*level, false, arc);
     }
 
     // A swipe to the right goes back, as everywhere on the watch. Null on the touchpads.
@@ -55,7 +82,7 @@ final class Dial extends FrameLayout {
         t.setTextColor(color);
         t.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(size));
         t.setIncludeFontPadding(false);
-        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        t.setTypeface(font);
         t.setText(name);
         t.setSingleLine();
         t.setEllipsize(TextUtils.TruncateAt.END);
@@ -65,14 +92,18 @@ final class Dial extends FrameLayout {
 
     void surface(View v, int color, int radius) {
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(color);
+        if (color == ACCENT) {
+            bg.setOrientation(GradientDrawable.Orientation.TOP_BOTTOM);
+            bg.setColors(new int[]{0xfff9bd7c, 0xffe8893c});
+        } else bg.setColor(color);
         bg.setCornerRadius(px(radius));
-        bg.setStroke(Math.max(1, px(.65f)), 0x22ffffff);
         v.setBackground(bg);
+        if (v instanceof TextView) ((TextView)v).setTextColor(ink(color));
     }
+    private static int ink(int color) { return color == ACCENT || color == RED ? INK : WHITE; }
 
     TextView button(String name, int x, int y, int w, int h, int color, int size, Runnable run) {
-        TextView t = label(name, x, y, w, size, color == MINT || color == RED ? INK : WHITE);
+        TextView t = label(name, x, y, w, size, WHITE);
         t.getLayoutParams().height = px(h);
         decorate(t, color, h, name, run);
         return t;
@@ -82,63 +113,54 @@ final class Dial extends FrameLayout {
         surface(view, color, h/2);
         view.setContentDescription(description);
         view.setHapticFeedbackEnabled(false);
-        view.setForeground(new RippleDrawable(android.content.res.ColorStateList.valueOf(0x4562eec4),
+        view.setForeground(new RippleDrawable(android.content.res.ColorStateList.valueOf(
+            color == ACCENT || color == RED ? 0x40000000 : 0x66f2a65a),
             null, view.getBackground().getConstantState().newDrawable()));
         view.setOnClickListener(v -> run.run());
         view.setFocusable(true);
     }
 
-    enum Icon { PLAY, PREV, NEXT, BACK, FORWARD, LESS, MORE, HOME, FULL, RETURN }
+    /** The phone remote's icons, res/drawable/ic_*.xml. */
+    enum Icon { PLAY, PREV, NEXT, REWIND, FORWARD, LESS, MORE, HOME, FULL, BACK, PAGE_BACK, PAGE_FORWARD,
+        TAB_PREV, TAB_NEXT, TAB_CLOSE, TAB_RESTORE, PAD, MENU }
 
-    void icon(Icon kind, String title, int x, int y, int d, Runnable run) {
-        boolean main = kind == Icon.PLAY;
-        View v = new View(getContext()) {
-            final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            @Override protected void onDraw(Canvas c) {
-                c.scale(getWidth()/48f, getHeight()/48f);
-                paint.setColor(main ? INK : WHITE);
-                paint.setStrokeWidth(3.2f);
-                paint.setStrokeCap(Paint.Cap.ROUND);
-                paint.setStyle(Paint.Style.FILL);
-                if (kind == Icon.PREV || kind == Icon.BACK) c.scale(-1, 1, 24, 24);
-                switch (kind) {
-                    case MORE: c.drawLine(24,14,24,34,paint);
-                    case LESS: c.drawLine(14,24,34,24,paint); break;
-                    case NEXT: case PREV:
-                        triangle(c, 14, 29);
-                        c.drawLine(32,14,32,34,paint); break;
-                    case FORWARD: case BACK:
-                        triangle(c, 11, 24); triangle(c, 24, 37); break;
-                    case PLAY:
-                        triangle(c, 12, 26);
-                        c.drawLine(28,15,28,33,paint);
-                        c.drawLine(35,15,35,33,paint); break;
-                    case HOME:
-                        Path roof = new Path();
-                        roof.moveTo(10,23); roof.lineTo(24,10); roof.lineTo(38,23); roof.close();
-                        c.drawPath(roof, paint);
-                        c.drawRect(14,22,34,36,paint);
-                        paint.setColor(PANEL);
-                        c.drawRect(21,27,27,37,paint); break;
-                    case RETURN:
-                        c.drawLine(13,24,36,24,paint);
-                        c.drawLine(13,24,22,15,paint);
-                        c.drawLine(13,24,22,33,paint); break;
-                    case FULL:
-                        for (int i=0; i<4; i++) {
-                            c.drawLine(12,19,12,12,paint);
-                            c.drawLine(12,12,19,12,paint);
-                            c.rotate(90,24,24);
-                        }
-                }
-            }
-            private void triangle(Canvas c, int left, int right) {
-                Path p = new Path();
-                p.moveTo(left,13); p.lineTo(right,24); p.lineTo(left,35); p.close();
-                c.drawPath(p, paint);
-            }
-        };
+    ImageView icon(Icon kind, String title, int x, int y, int d, int color, Runnable run) {
+        ImageView v = new ImageView(getContext());
+        String name = "ic_" + kind.name().toLowerCase(java.util.Locale.ROOT);
+        Drawable image = getContext().getDrawable(getResources().getIdentifier(name, "drawable",
+            getContext().getPackageName())).mutate();
+        image.setTint(color == TINT ? ACCENT : ink(color));
+        v.setImageDrawable(image);
+        v.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        int pad = px(d*(kind == Icon.PLAY ? .24f : .26f));
+        v.setPadding(pad, pad, pad, pad);
         place(v, x, y, d, d);
-        decorate(v, main ? MINT : PANEL, d, title, run);
+        decorate(v, color, d, title, run);
+        return v;
+    }
+
+    Glow glow() { return new Glow(getContext(), px(41)); }
+
+    /** The touch surface: a soft light under the finger answers at once, whatever the Wi-Fi does. */
+    static final class Glow extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final float radius;
+        private float x, y;
+        private boolean on;
+        Glow(Context c, float radius) {
+            super(c);
+            this.radius = radius;
+            paint.setShader(new RadialGradient(0, 0, radius, new int[]{0xb0f2a65a, 0x38f2a65a, 0x00f2a65a},
+                new float[]{0, .4f, 1}, Shader.TileMode.CLAMP));
+        }
+        void at(float px, float py, boolean down) {
+            x = px; y = py; on = down;
+            invalidate();
+        }
+        @Override protected void onDraw(Canvas c) {
+            if (!on) return;
+            c.translate(x, y);
+            c.drawCircle(0, 0, radius, paint);
+        }
     }
 }

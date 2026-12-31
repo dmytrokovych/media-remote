@@ -21,7 +21,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private Remote remote;
     private Vault vault;
     private String host, token, input = "", message = "";
-    private Page page, resume = Page.MAIN, tabsFrom = Page.MORE;
+    private Page page, resume = Page.MAIN, tabsFrom = Page.MAIN;
     private Dial dial;
     private TextView status, volume, field;
     private boolean online, foreground, busy;
@@ -105,6 +105,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         remote = null;
         network = null;
         busy = online = false;
+        dropLine();
     }
 
     private void stopInput() {
@@ -194,21 +195,66 @@ public final class MainActivity extends Activity implements SensorEventListener 
         }));
     }
 
+    // A press answers at once and never gets lost while the previous one is still on its way:
+    // a few wait in line, but not longer than a moment.
+    private final java.util.ArrayDeque<Action> line = new java.util.ArrayDeque<>();
+    private int turn;
+    private float turned;
+    private long lineAt;
+
     private void command(Action action) {
-        if (!online || busy || remote == null) return;
+        if (!online || remote == null || line.size() >= 4) return;
+        line.add(action);
+        pressed();
+    }
+
+    private void turnVolume(int delta) {
+        if (!online || remote == null || level < 0) return;
+        turn = Math.max(-100, Math.min(100, turn+delta));
+        level = Math.max(0, Math.min(100, level+delta));
+        showVolume();
+        pressed();
+    }
+
+    private void pressed() {
+        lineAt = SystemClock.elapsedRealtime();
+        buzz(18);
+        nextCommand();
+    }
+
+    private void nextCommand() {
+        if (busy || !online || remote == null) return;
+        if (SystemClock.elapsedRealtime()-lineAt > 1500) dropLine();
         Remote r = remote;
+        if (turn != 0) {
+            int delta = turn;
+            turn = 0;
+            commands++;
+            busy = r.volume(host, token, delta, (code, data) -> ui.post(() -> {
+                if (remote != r) return;
+                busy = false;
+                if (code != 200) { failed(code); return; }
+                if (turn == 0) updateVolume(data); // else the screen is already ahead of this answer
+                nextCommand();
+            }));
+            return;
+        }
+        Action action = line.poll();
+        if (action == null) return;
         commands++;
         busy = r.send(host, token, action, (code, data) -> ui.post(() -> {
             if (remote != r) return;
             busy = false;
-            if (code == 503 && action == Action.HOME) {
+            if (code == 503 && action == Action.HOME)
                 Toast.makeText(this, "Головна недоступна", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            if (code != 200) { failed(code); return; }
-            if (action == Action.UP || action == Action.DOWN) updateVolume(data);
-            buzz(28);
+            else if (code != 200) { failed(code); return; }
+            nextCommand();
         }));
+    }
+
+    private void dropLine() {
+        line.clear();
+        turn = 0;
     }
 
     private void buzz(int ms) {
@@ -219,7 +265,12 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private void updateVolume(JSONObject data) {
         level = data.optBoolean("supported") ? data.optInt("volume") : -1;
         muted = data.optBoolean("muted");
-        if (volume != null) volume.setText(volumeText());
+        showVolume();
+    }
+    private void showVolume() {
+        if (volume == null) return;
+        volume.setText(volumeText());
+        dial.level(muted ? 0 : level);
     }
     private String volumeText() { return muted ? "Тиша" : level < 0 ? "Звук" : level + "%"; }
 
@@ -235,6 +286,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
 
     private void offline(String problem) {
         online = false;
+        dropLine();
         message = problem;
         nextCheck = SystemClock.elapsedRealtime()+5000;
         show(Page.OFFLINE);
@@ -252,48 +304,51 @@ public final class MainActivity extends Activity implements SensorEventListener 
         dial.removeAllViews();
         dial.swipeBack = pointing() ? null : this::onBackPressed;
         status = volume = field = null;
+        hints.clear();
+        dial.level(-1);
+        dial.requestFocus();
         switch (page) {
             case IP: case PIN: keypad(); break;
             case WAIT: case OFFLINE:
                 title("Media Remote");
                 dial.label(page == Page.WAIT ? "Підключення…" : message,120,83,205,17,
-                    page == Page.WAIT ? MINT : RED);
+                    page == Page.WAIT ? ACCENT : RED);
                 dial.label(network == null ? "Увімкни Wi-Fi" : host,120,115,200,14,SOFT);
-                dial.button("Повторити",120,153,148,40,GREEN,15,this::check);
+                dial.button("Повторити",120,153,148,40,TINT,15,this::check);
                 settingsButton(199);
                 break;
             case MAIN:
-                dial.label("●  На зв’язку",120,24,120,12,MINT);
-                icon(Icon.LESS, "Тихіше",62,65,46,Action.DOWN);
-                volume = dial.label(volumeText(),120,64,62,20,WHITE);
-                icon(Icon.MORE, "Гучніше",178,65,46,Action.UP);
-                icon(Icon.PREV,"Попереднє",45,127,54,Action.PREV);
-                icon(Icon.PLAY,"Пуск або пауза",120,127,78,Action.PLAY);
-                icon(Icon.NEXT,"Наступне",195,127,54,Action.NEXT);
-                dial.button("Тачпад",84,193,80,42,GREEN,15,() -> openPointer(Page.PAD));
-                dial.button("Ще",162,193,62,42,PANEL,15,() -> show(Page.MORE));
+                icon(Icon.LESS,"Тихіше",70,54,42,PANEL,() -> turnVolume(-4));
+                volume = dial.label("",120,40,64,20,WHITE);
+                icon(Icon.MORE,"Гучніше",170,54,42,PANEL,() -> turnVolume(4));
+                icon(Icon.PREV,"Попереднє",38,118,52,Action.PREV);
+                icon(Icon.PLAY,"Пуск або пауза",120,112,88,ACCENT,() -> command(Action.PLAY));
+                icon(Icon.NEXT,"Наступне",202,118,52,Action.NEXT);
+                icon(Icon.TAB_NEXT,"Вкладки браузера",66,177,44,PANEL,this::openTabs);
+                icon(Icon.PAD,"Тачпад",120,196,52,TINT,() -> openPointer(Page.PAD));
+                icon(Icon.MENU,"Меню",174,177,44,PANEL,() -> show(Page.MORE));
+                showVolume();
                 break;
             case MORE:
-                title("Меню");
-                icon(Icon.BACK,"Перемотати назад",54,70,40,Action.BACK);
-                icon(Icon.FORWARD,"Перемотати вперед",98,70,40,Action.FORWARD);
-                icon(Icon.HOME,"Домашній екран ПК",142,70,40,Action.HOME);
-                icon(Icon.FULL,"Весь екран",186,70,40,Action.FULL);
-                dial.button("Вкладки",70,115,92,40,GREEN,15,() -> openTabs());
-                dial.button("Air Mouse",170,115,92,40,GREEN,14,() -> openPointer(Page.AIR));
-                dial.button("Жести",74,159,84,40,PANEL,15,() -> show(Page.HELP));
-                dial.button("Опції",166,159,84,40,PANEL,15,() -> show(Page.SETUP));
+                icon(Icon.REWIND,"Перемотати назад",46,80,44,Action.BACK);
+                icon(Icon.HOME,"Домашній екран ПК",92,46,44,Action.HOME);
+                icon(Icon.FULL,"Весь екран",148,46,44,Action.FULL);
+                icon(Icon.FORWARD,"Перемотати вперед",194,80,44,Action.FORWARD);
+                dial.button("Air Mouse",120,115,112,40,TINT,15,() -> openPointer(Page.AIR));
+                dial.button("Жести",73,160,86,38,PANEL,14,() -> show(Page.HELP));
+                dial.button("Опції",167,160,86,38,PANEL,14,() -> show(Page.SETUP));
                 backButton();
                 break;
             case TABS:
-                title("Браузер");
-                command("‹ Вкладка","Попередня вкладка",69,76,96,GREEN,Action.TAB_PREV);
-                command("Вкладка ›","Наступна вкладка",171,76,96,GREEN,Action.TAB_NEXT);
-                command("‹ Сторінка","Попередня сторінка",69,121,96,PANEL,Action.PAGE_BACK);
-                command("Сторінка ›","Наступна сторінка",171,121,96,PANEL,Action.PAGE_FORWARD);
-                command("Закрити","Закрити вкладку",75,166,84,RED,Action.TAB_CLOSE);
-                command("Повернути","Повернути закриту вкладку",165,166,84,PANEL,Action.TAB_RESTORE);
-                backButton();
+                title("Вкладка");
+                icon(Icon.TAB_PREV,"Попередня вкладка",50,88,58,TINT,() -> command(Action.TAB_PREV));
+                icon(Icon.TAB_CLOSE,"Закрити вкладку",120,84,62,RED,() -> command(Action.TAB_CLOSE));
+                icon(Icon.TAB_NEXT,"Наступна вкладка",190,88,58,TINT,() -> command(Action.TAB_NEXT));
+                icon(Icon.PAGE_BACK,"Попередня сторінка",56,147,44,Action.PAGE_BACK);
+                dial.label("Сторінка",120,146,82,14,SOFT);
+                icon(Icon.PAGE_FORWARD,"Наступна сторінка",184,147,44,Action.PAGE_FORWARD);
+                icon(Icon.BACK,"Назад",94,199,42,PANEL,this::onBackPressed);
+                icon(Icon.TAB_RESTORE,"Повернути закриту вкладку",146,199,42,Action.TAB_RESTORE);
                 break;
             case SETUP:
                 title("Опції");
@@ -305,7 +360,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
             case AIR_OPTIONS:
                 title("Air Mouse");
                 dial.label("Годинник на руці",120,58,190,13,SOFT);
-                dial.button(flipped() ? "Права" : "Ліва",120,88,130,40,GREEN,16,() -> {
+                dial.button(flipped() ? "Права" : "Ліва",120,88,130,40,TINT,16,() -> {
                     getPreferences(0).edit().putBoolean("flipped", !flipped()).apply();
                     show(Page.AIR_OPTIONS);
                 });
@@ -316,7 +371,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
             case OPTIONS:
                 title("Тачпад");
                 dial.label("Прокрутка сторінки",120,58,190,13,SOFT);
-                dial.button(ring() ? "Безель + край" : "Тільки безель",120,88,165,40,GREEN,15,() -> {
+                dial.button(ring() ? "Безель + край" : "Тільки безель",120,88,165,40,TINT,15,() -> {
                     getPreferences(0).edit().putBoolean("ring", !ring()).apply();
                     show(Page.OPTIONS);
                 });
@@ -343,18 +398,18 @@ public final class MainActivity extends Activity implements SensorEventListener 
                 title("Жести");
                 dial.label("Праворуч / ліворуч",120,57,200,15,WHITE);
                 dial.label("Наступне / попереднє",120,75,210,13,SOFT);
-                dial.label("Поворот — гучність",120,97,215,15,WHITE);
-                dial.label("Двічі струсни — пауза",120,118,215,15,WHITE);
+                dial.label("Поворот – гучність",120,97,215,15,WHITE);
+                dial.label("Двічі струсни – пауза",120,118,215,15,WHITE);
                 dial.label("або відтворення",120,135,190,13,SOFT);
-                dial.button("Почати на 30 с",120,165,150,38,MINT,15,() -> show(Page.ACTIVE));
+                dial.button("Почати на 30 с",120,165,150,38,ACCENT,15,() -> show(Page.ACTIVE));
                 backButton();
                 break;
             case ACTIVE:
                 title("Жести");
-                status = dial.label("Не рухайся",120,80,209,19,MINT);
+                status = dial.label("Не рухайся",120,80,209,19,ACCENT);
                 dial.label("←  Треки  →",120,113,188,15,WHITE);
-                dial.label("Поворот • звук",120,135,180,14,SOFT);
-                dial.label("2 струси • пуск / пауза",120,155,183,12,SOFT);
+                dial.label("Поворот – звук",120,135,180,14,SOFT);
+                dial.label("2 струси – пуск / пауза",120,155,183,12,SOFT);
                 dial.button("Стоп",120,194,110,42,RED,16,() -> show(Page.HELP));
                 motion = new Motion();
                 accelTime = 0;
@@ -378,30 +433,29 @@ public final class MainActivity extends Activity implements SensorEventListener 
         });
     }
 
-    private void command(String text, String description, int x, int y, int w, int color, Action action) {
-        dial.button(text,x,y,w,40,color,14,() -> command(action)).setContentDescription(description);
-    }
-
     private void openTabs() {
-        tabsFrom = page == Page.PAD ? Page.PAD : Page.MORE;
+        tabsFrom = page == Page.PAD ? Page.PAD : Page.MAIN;
         show(Page.TABS);
     }
 
-    private void title(String text) { dial.label(text,120,33,145,16,MINT); }
+    private void title(String text) { dial.label(text,120,33,145,16,ACCENT); }
     private void icon(Icon icon, String name, int x, int y, int size, Action action) {
-        dial.icon(icon,name,x,y,size,() -> command(action));
+        icon(icon,name,x,y,size,PANEL,() -> command(action));
+    }
+    private void icon(Icon icon, String name, int x, int y, int size, int color, Runnable run) {
+        dial.icon(icon,name,x,y,size,color,run);
     }
     private void settingsButton(int y) {
-        dial.button("Зв’язок",120,y,112,40,GREEN,15,() -> show(Page.SETTINGS));
+        dial.button("Зв’язок",120,y,112,40,TINT,15,() -> show(Page.SETTINGS));
     }
     private void backButton() {
-        dial.icon(Icon.RETURN,"Назад",120,208,38,this::onBackPressed);
+        icon(Icon.BACK,"Назад",120,208,38,PANEL,this::onBackPressed);
     }
 
     private void keypad() {
         boolean pin = page == Page.PIN;
         input = pin ? "" : host.isEmpty() ? "192.168." : host.replaceFirst(":8765$", "");
-        status = dial.label("",120,19,120,11,MINT);
+        status = dial.label("",120,19,120,11,ACCENT);
         field = dial.label("",120,40,164,14,WHITE);
         hint("");
         for (int i=0; i<12; i++) {
@@ -414,12 +468,12 @@ public final class MainActivity extends Activity implements SensorEventListener 
                 hint("");
             });
         }
-        if (!pin) dial.button(":",81,211,38,30,GREEN,18,() -> {
+        if (!pin) dial.button(":",81,211,38,30,TINT,18,() -> {
             if (!input.contains(":")) input += ":";
             hint("");
         });
-        if (pin) dial.icon(Icon.RETURN,"Назад",77,211,32,this::onBackPressed);
-        dial.button(pin ? "Підключити" : "Далі",pin ? 141 : 142,211,pin ? 88 : 74,32,MINT,13,() -> {
+        if (pin) icon(Icon.BACK,"Назад",77,211,32,PANEL,this::onBackPressed);
+        dial.button(pin ? "Підключити" : "Далі",pin ? 141 : 142,211,pin ? 88 : 74,32,ACCENT,13,() -> {
             if (pin) pair();
             else {
                 String ip = Remote.address(input);
@@ -437,13 +491,13 @@ public final class MainActivity extends Activity implements SensorEventListener 
 
     private void pointerPage() {
         boolean touch = page == Page.PAD;
-        title(touch ? "Тачпад" : "Air Mouse");
-        status = dial.label("Підключення…",120,59,194,14,SOFT);
-        dial.label(touch ? "Веди для руху" : "Наводь рукою",120,87,206,17,WHITE);
-        dial.label("Безель • прокрутка",120,110,206,14,SOFT);
-        dial.label("Дотик • клік",120,130,195,13,SOFT);
-        dial.label("Утримай • правий клік",120,148,195,13,SOFT);
-        View surface = new View(this);
+        glow = dial.glow();
+        View surface = glow;
+        status = dial.label("Підключення…",120,30,150,14,SOFT);
+        hints.add(dial.label(touch ? "Веди пальцем" : "Наводь рукою",120,78,200,17,WHITE));
+        hints.add(dial.label("Дотик – клік",120,104,200,14,SOFT));
+        hints.add(dial.label("Утримай – правий клік",120,125,205,14,SOFT));
+        hints.add(dial.label("Безель – прокрутка",120,146,205,14,SOFT));
         surface.setFocusableInTouchMode(true);
         surface.setContentDescription("Тачпад, обертай безель для прокрутки");
         surface.setOnTouchListener((v,e) -> touch(v,e));
@@ -453,11 +507,11 @@ public final class MainActivity extends Activity implements SensorEventListener 
         surface.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob) -> v.setSystemGestureExclusionRects(
             java.util.Collections.singletonList(new android.graphics.Rect(0,0,r-l,b-t))));
         if (touch) {
-            dial.icon(Icon.RETURN,"Назад",92,204,38,this::onBackPressed);
-            dial.button("Вкладки",152,204,68,36,PANEL,13,this::openTabs);
+            icon(Icon.BACK,"Назад",94,203,42,PANEL,this::onBackPressed);
+            icon(Icon.TAB_NEXT,"Вкладки браузера",146,203,42,PANEL,this::openTabs);
         } else {
-            airButton = dial.button("Старт",146,192,94,40,MINT,16,() -> { if (air == null) airStart(); else airPause(); });
-            dial.icon(Icon.RETURN,"Назад",76,192,40,this::onBackPressed);
+            airButton = dial.button("Старт",149,192,94,40,ACCENT,16,() -> { if (air == null) airStart(); else airPause(); });
+            icon(Icon.BACK,"Назад",74,192,40,PANEL,this::onBackPressed);
         }
         pointerStart = SystemClock.elapsedRealtime();
         if (remote == null) { offline("Немає Wi-Fi"); return; }
@@ -478,15 +532,26 @@ public final class MainActivity extends Activity implements SensorEventListener 
         if (!ready) { pointerLost(); return; }
         pointerReady = true;
         pointerReadyAt = SystemClock.elapsedRealtime();
-        status.setText("●  На зв’язку");
-        status.setTextColor(MINT);
+        say(page == Page.PAD ? "Тачпад" : "Air Mouse", OK);
         pad = new Pad(ring(), speed(), scroll(), this::move);
         dial.postOnAnimation(frame);
     }
 
     private boolean move(int dx, int dy, int wheel) {
-        if (wheel != 0) status.setText(wheel > 0 ? "↓  Прокрутка" : "↑  Прокрутка");
+        if (dx != 0 || dy != 0 || wheel != 0) hideHints();
         return pointer.move(dx,dy,wheel,SystemClock.elapsedRealtime());
+    }
+
+    private Dial.Glow glow;
+    private final java.util.List<View> hints = new java.util.ArrayList<>();
+    private void hideHints() {
+        for (View v : hints) v.animate().alpha(0).setDuration(180);
+        hints.clear();
+    }
+    private void say(String text, int color) {
+        if (text.contentEquals(status.getText())) return;
+        status.setText(text);
+        status.setTextColor(color);
     }
 
     private boolean pointing() { return page == Page.PAD || page == Page.AIR; }
@@ -503,7 +568,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         }
         padUsed();
         airButton.setText("Пауза");
-        dial.surface(airButton, RED, 20);
+        dial.surface(airButton, PANEL, 20);
     }
 
     private void airPause() {
@@ -511,7 +576,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         air = null;
         if (airButton == null) return;
         airButton.setText("Старт");
-        dial.surface(airButton, MINT, 20);
+        dial.surface(airButton, ACCENT, 20);
     }
 
     private void freezeAir(int ms) { frozenUntil = SystemClock.elapsedRealtime()+ms; }
@@ -529,7 +594,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
 
     private void click(Action action) {
         if (pointer == null || !pointer.click(action, SystemClock.elapsedRealtime()))
-            status.setText("Клік не надіслано");
+            say("Клік не надіслано", RED);
     }
 
     private void dropTap() {
@@ -580,6 +645,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         touching = act != MotionEvent.ACTION_UP && act != MotionEvent.ACTION_CANCEL;
         if (!touching) freezeAir(200);
         padUsed();
+        if (glow != null) glow.at(e.getX(), e.getY(), touching);
         if (pad == null) return true;
         float scale = 240f/Math.min(v.getWidth(),v.getHeight());
         float x = (e.getX()-v.getWidth()/2f)*scale;
@@ -588,7 +654,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 pad.down(x,y,now);
-                status.setText("●  На зв’язку");
+                say(page == Page.PAD ? "Тачпад" : "Air Mouse", OK);
                 break;
             case MotionEvent.ACTION_MOVE:
                 for (int i=0; i<e.getHistorySize(); i++) {
@@ -596,6 +662,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
                         (e.getHistoricalY(i)-v.getHeight()/2f)*scale,e.getHistoricalEventTime(i));
                 }
                 pad.move(x,y,now);
+                pad.flush(now); // at once, not a frame later
                 break;
             case MotionEvent.ACTION_UP:
                 Action click = pad.up(x,y,now);
@@ -618,14 +685,26 @@ public final class MainActivity extends Activity implements SensorEventListener 
             dropTap();
             padUsed();
             freezeAir(250);
-            InputDevice device = e.getDevice();
-            InputDevice.MotionRange range = device == null ? null
-                : device.getMotionRange(MotionEvent.AXIS_SCROLL, InputDevice.SOURCE_ROTARY_ENCODER);
-            if (pad != null) pad.rotary(e.getAxisValue(MotionEvent.AXIS_SCROLL),
-                Pad.notch(range == null ? 0 : range.getResolution()), e.getEventTime());
+            if (pad != null) pad.rotary(e.getAxisValue(MotionEvent.AXIS_SCROLL), notch(e), e.getEventTime());
+            return true;
+        }
+        if (page == Page.MAIN && e.getActionMasked() == MotionEvent.ACTION_SCROLL &&
+            e.isFromSource(InputDevice.SOURCE_ROTARY_ENCODER)) {
+            // Clockwise is louder; one bezel step is one press of the button.
+            turned -= e.getAxisValue(MotionEvent.AXIS_SCROLL)*notch(e)/120;
+            int steps = (int)turned;
+            turned -= steps;
+            if (steps != 0) turnVolume(4*steps);
             return true;
         }
         return super.dispatchGenericMotionEvent(e);
+    }
+
+    private static double notch(MotionEvent e) {
+        InputDevice device = e.getDevice();
+        InputDevice.MotionRange range = device == null ? null
+            : device.getMotionRange(MotionEvent.AXIS_SCROLL, InputDevice.SOURCE_ROTARY_ENCODER);
+        return Pad.notch(range == null ? 0 : range.getResolution());
     }
 
     private boolean listen(int type) {
@@ -645,7 +724,8 @@ public final class MainActivity extends Activity implements SensorEventListener 
                 accelTime = time;
             } else if (Math.abs(time-accelTime) < 60) {
                 Action a = motion.sample(time,ax,ay,az,v[0],v[1],v[2]);
-                if (a != null) command(a);
+                if (a == Action.UP || a == Action.DOWN) turnVolume(a == Action.UP ? 4 : -4);
+                else if (a != null && !busy) command(a);
             }
         } else if (page == Page.AIR && air != null && pointerReady) {
             if (event.sensor.getType() == Sensor.TYPE_ACCELEROMETER) air.accelerometer(v[0],v[1],v[2]);
@@ -671,7 +751,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
             case IP: case MAIN: case WAIT: case OFFLINE: super.onBackPressed(); break;
             case PIN: if (!busy) show(Page.IP); break;
             case PAD: case MORE: show(Page.MAIN); break;
-            case TABS: if (tabsFrom == Page.PAD) openPointer(Page.PAD); else show(Page.MORE); break;
+            case TABS: if (tabsFrom == Page.PAD) openPointer(Page.PAD); else show(Page.MAIN); break;
             case OPTIONS: case AIR_OPTIONS: show(Page.SETUP); break;
             case SETTINGS: show(online ? Page.SETUP : Page.WAIT); break;
             case ACTIVE: show(Page.HELP); break;

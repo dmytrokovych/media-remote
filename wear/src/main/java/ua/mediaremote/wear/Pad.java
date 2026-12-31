@@ -14,6 +14,8 @@ final class Pad {
     static final long TAP_MS = 450, HOLD_MS = 550, ROTARY_GUARD_MS = 260, MOVE_TTL = 150, WHEEL_TTL = 400;
     private Mode mode = Mode.IDLE;
     private double startX, startY, x, y, angle, dx, dy, wheel;
+    private double pace; // smoothed finger speed, units per ms
+    private long sampleAt;
     private long downAt, lastRotary = -1000, lastMove, lastWheel;
     private final boolean fallback;
     private final double speed, scroll;
@@ -35,10 +37,13 @@ final class Pad {
         rim = hypot(px,py) >= RIM;
         edge = fallback && rim;
         angle = atan2(py,px);
+        pace = 0;
+        sampleAt = now;
     }
 
     void move(double px, double py, long now) {
         if (mode == Mode.IDLE || mode == Mode.BLOCKED) return;
+        double way = hypot(px-x, py-y);
         if (mode == Mode.TAP) {
             double distance = hypot(px-startX, py-startY);
             if (distance < SLOP) return;
@@ -63,10 +68,14 @@ final class Pad {
             angle = a;
             lastWheel = now;
         } else {
-            double gain = speed * (1.45 + min(hypot(px-x, py-y), 14)*.23);
+            // By speed, not by distance per sample: the result must not depend on how often the
+            // screen reports. Slow is precise, one quick swipe crosses most of the desktop.
+            pace += (way/max(4, min(now-sampleAt, 50)) - pace)*.5;
+            double gain = speed * (1.4 + 5*min(pace/1.1, 1));
             dx += (px-x)*gain;
             dy += (py-y)*gain;
             lastMove = now;
+            sampleAt = now;
         }
         x = px;
         y = py;

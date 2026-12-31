@@ -1,7 +1,9 @@
 package ua.mediaremote.wear;
 
 import java.io.IOException;
+import java.net.InetAddress;
 import java.net.Proxy;
+import java.net.Socket;
 import java.util.ArrayDeque;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
@@ -52,13 +54,32 @@ final class Remote {
     private Pointer pointer;
 
     Remote(SocketFactory wifi) {
-        client = new OkHttpClient.Builder().socketFactory(wifi).proxy(Proxy.NO_PROXY)
+        client = new OkHttpClient.Builder().socketFactory(new Prompt(wifi)).proxy(Proxy.NO_PROXY)
             .connectTimeout(2500, TimeUnit.MILLISECONDS).callTimeout(4, TimeUnit.SECONDS)
             .readTimeout(3, TimeUnit.SECONDS).writeTimeout(1, TimeUnit.SECONDS)
             // The server closes idle connections after 5 s. Drop them first: a request on a
             // connection the server just closed would fail and is never retried.
             .connectionPool(new ConnectionPool(2, 3, TimeUnit.SECONDS))
             .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false).build();
+    }
+
+    /**
+     * Turns off Nagle's algorithm, as browsers do and OkHttp does not. With it every second small
+     * packet waits until the PC confirms the first one, which Windows may delay by 200 ms.
+     */
+    private static final class Prompt extends SocketFactory {
+        private final SocketFactory base;
+        Prompt(SocketFactory base) { this.base = base; }
+        private static Socket tune(Socket s) throws IOException { s.setTcpNoDelay(true); return s; }
+        @Override public Socket createSocket() throws IOException { return tune(base.createSocket()); }
+        @Override public Socket createSocket(String h, int p) throws IOException { return tune(base.createSocket(h,p)); }
+        @Override public Socket createSocket(String h, int p, InetAddress l, int lp) throws IOException {
+            return tune(base.createSocket(h,p,l,lp));
+        }
+        @Override public Socket createSocket(InetAddress h, int p) throws IOException { return tune(base.createSocket(h,p)); }
+        @Override public Socket createSocket(InetAddress h, int p, InetAddress l, int lp) throws IOException {
+            return tune(base.createSocket(h,p,l,lp));
+        }
     }
 
     boolean pair(String host, String pin, Result result) {
@@ -69,6 +90,10 @@ final class Remote {
     boolean send(String host, String token, Action action, Result result) {
         return request(host, token, action == null ? "state" : action.path,
             action == null ? null : action.body, result);
+    }
+
+    boolean volume(String host, String token, int delta, Result result) {
+        return request(host, token, "volume", "{\"delta\":" + Math.max(-100, Math.min(100, delta)) + "}", result);
     }
 
     private synchronized boolean request(String host, String token, String path, String body, Result result) {
@@ -121,9 +146,9 @@ final class Remote {
         client.connectionPool().evictAll();
     }
 
-    // One move at a time. The server processes WS messages in order, so pong
-    // releases the gate. Late samples are lost, including while reconnecting.
-    // Clicks use the same socket, so they always land after the preceding move.
+    // Moves are streamed like from the phone, without waiting for an answer to each one. A ping
+    // now and then measures the link: once its pong is late, new moves are held back and dropped,
+    // so a stall never ends in a long replay. Clicks use the same socket, in order.
     interface PointerStatus {
         void changed(boolean ready);
         default void clicked() {}
@@ -147,6 +172,8 @@ final class Remote {
             final boolean click;
             Ping(long at, boolean click) { this.at = at; this.click = click; }
         }
+        static final long LATE = 250, PING_EVERY = 100;
+        private long lastPing = -PING_EVERY;
         private final ArrayDeque<Ping> pings = new ArrayDeque<>();
 
         Pointer(String token, PointerStatus listener) {
@@ -154,8 +181,9 @@ final class Remote {
             this.listener = listener;
         }
         synchronized void open(OkHttpClient client, String host) {
-            socket = client.newWebSocket(new Request.Builder().url("ws://" + host + "/ws").build(), this);
+            attach(client.newWebSocket(new Request.Builder().url("ws://" + host + "/ws").build(), this));
         }
+        synchronized void attach(WebSocket ws) { socket = ws; }
         @Override public synchronized void onOpen(WebSocket ws, Response r) {
             if (!stopped) ws.send("{\"t\":\"auth\",\"token\":" + JSONObject.quote(token) + "}");
         }
@@ -190,8 +218,9 @@ final class Remote {
         }
         private long waiting(long now) { return pings.isEmpty() ? 0 : now - pings.peek().at; }
         private boolean transmit(String event, boolean click, long now) {
-            pings.add(new Ping(now, click));
-            if (socket.send(event) && socket.send("{\"t\":\"ping\"}")) return true;
+            boolean ping = click || pings.isEmpty() && now-lastPing >= PING_EVERY;
+            if (ping) { pings.add(new Ping(now, click)); lastPing = now; }
+            if (socket.send(event) && (!ping || socket.send("{\"t\":\"ping\"}"))) return true;
             fail();
             return false;
         }
@@ -202,7 +231,7 @@ final class Remote {
                 true, now);
         }
         synchronized boolean move(int x, int y, int wheel, long now) {
-            if (!ready || stopped || !pings.isEmpty() || (x == 0 && y == 0 && wheel == 0)) return false;
+            if (!ready || stopped || waiting(now) > LATE || (x == 0 && y == 0 && wheel == 0)) return false;
             return transmit(wheel == 0
                 ? "{\"t\":\"move\",\"dx\":" + limit(x, 600) + ",\"dy\":" + limit(y, 600) + "}"
                 : "{\"t\":\"scroll\",\"dy\":" + limit(wheel, 1200) + "}", false, now);

@@ -33,7 +33,7 @@ sdk="${ANDROID_HOME:?Set ANDROID_HOME}"
 tools="$sdk/build-tools/35.0.0"
 api="$sdk/platforms/android-35/android.jar"
 "$tools/aapt2" compile --dir src/main/res -o build/res.zip
-"$tools/aapt2" link -I "$api" --manifest src/main/AndroidManifest.xml -o build/base.apk build/res.zip
+"$tools/aapt2" link -I "$api" -A src/main/assets --manifest src/main/AndroidManifest.xml -o build/base.apk build/res.zip
 find build/classes -name '*.class' -delete
 javac -Xlint:-options -encoding UTF-8 -source 8 -target 8 -bootclasspath "$api:$tools/core-lambda-stubs.jar" \
   -cp 'build/lib/*' -d build/classes "$src"/*.java
