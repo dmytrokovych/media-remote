@@ -86,7 +86,17 @@ final class Pad {
         return Action.RIGHT;
     }
 
-    void rotary(float axis, long now) {
+    /**
+     * Wheel units for one AXIS_SCROLL unit. Resolution is axis units per radian; 15 degrees (one
+     * Galaxy bezel step) should be one wheel notch, 120. The bounds keep a device that reports
+     * whole steps as 1.0 usable even if its resolution is missing or wrong.
+     */
+    static double notch(float resolution) {
+        if (!(resolution > 0)) return 120;
+        return max(120, min(240, 120*24/(2*PI)/resolution));
+    }
+
+    void rotary(float axis, double notch, long now) {
         if (!Float.isFinite(axis) || axis == 0) return;
         expire(now);
         // Android reports positive for up. Server dy is positive for down.
@@ -94,7 +104,7 @@ final class Pad {
         mode = Mode.BLOCKED;
         lastRotary = lastWheel = now;
         dx = dy = 0;
-        wheel -= scroll*axis*120;
+        wheel -= scroll*axis*notch;
     }
 
     void cancel() {

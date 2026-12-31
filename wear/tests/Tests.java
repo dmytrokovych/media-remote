@@ -124,14 +124,14 @@ public final class Tests {
 
     static void rotary() {
         Rig r = new Rig();
-        r.pad.rotary(-1, 1000);                     // clockwise: Android gives a negative axis, page goes down
+        r.pad.rotary(-1, 120, 1000);                     // clockwise: Android gives a negative axis, page goes down
         r.pad.flush(1010);
         eq(120, r.wheel);
         r.pad.flush(1020);
         eq(120, r.wheel);                           // once
-        r.pad.rotary(1, 1100); r.pad.flush(1110);
+        r.pad.rotary(1, 120, 1100); r.pad.flush(1110);
         eq(0, r.wheel);
-        r.pad.rotary(Float.NaN, 1120); r.pad.rotary(0, 1130); r.pad.flush(1140);
+        r.pad.rotary(Float.NaN, 120, 1120); r.pad.rotary(0, 120, 1130); r.pad.flush(1140);
         eq(0, r.wheel);
 
         r.pad.down(110, 0, 1200);                   // touch right after a turn is the bezel, not a click
@@ -144,26 +144,33 @@ public final class Tests {
         r.pad.down(112, 0, 3000);                   // touch that begins on the bezel, before its event
         r.pad.move(111, 12, 3020); r.pad.flush(3021);
         eq(0, r.x); eq(0, r.y);
-        r.pad.rotary(-1, 3030);
+        r.pad.rotary(-1, 120, 3030);
         r.pad.move(100, 40, 3050); r.pad.flush(3051);
         eq(0, r.x); eq(0, r.y); eq(120, r.wheel);
         eq(null, r.pad.up(100, 40, 3500));
 
         Rig busy = new Rig();                       // steps survive a slow acknowledgement, in one message
         busy.open = false;
-        busy.pad.rotary(-1, 1000); busy.pad.flush(1001);
-        busy.pad.rotary(-1, 1150); busy.pad.flush(1151);
+        busy.pad.rotary(-1, 120, 1000); busy.pad.flush(1001);
+        busy.pad.rotary(-1, 120, 1150); busy.pad.flush(1151);
         busy.open = true;
         busy.pad.flush(1300);
         eq(240, busy.wheel); eq(1, busy.sends);
         busy.open = false;                          // but not a lost link
-        busy.pad.rotary(-1, 2000); busy.pad.flush(2001);
+        busy.pad.rotary(-1, 120, 2000); busy.pad.flush(2001);
         busy.open = true;
         busy.pad.flush(2000+Pad.WHEEL_TTL+1);
         eq(240, busy.wheel);
 
+        eq(120.0, Pad.notch(0)); eq(120.0, Pad.notch(Float.NaN)); eq(120.0, Pad.notch(99));
+        eq(240.0, Pad.notch(.791f));                // the emulator: 1 degree is 0.0138
+        assert Math.abs(Pad.notch(24/(2*(float)Math.PI))-120) < .01;   // 24 whole steps per turn
+        Rig fine = new Rig();                       // tiny steps add up without rounding loss
+        for (int i = 0; i < 100; i++) { fine.pad.rotary(-.0138f, 240, 1000+i*10); fine.pad.flush(1001+i*10); }
+        assert Math.abs(fine.wheel-331) <= 1 : fine.wheel;
+
         Rig half = new Rig(false, 1, .5);
-        half.pad.rotary(-1, 1000); half.pad.flush(1001);
+        half.pad.rotary(-1, 120, 1000); half.pad.flush(1001);
         eq(60, half.wheel);
     }
 
@@ -184,7 +191,7 @@ public final class Tests {
 
         r = new Rig(true, 1, 1);                    // a real bezel event wins over the touch ring
         r.pad.down(112, 0, 1000); r.pad.move(108, 30, 1016);
-        r.pad.rotary(-1, 1018); r.pad.move(90, 66, 1030); r.pad.flush(1031);
+        r.pad.rotary(-1, 120, 1018); r.pad.move(90, 66, 1030); r.pad.flush(1031);
         eq(120, r.wheel);
     }
 

@@ -21,7 +21,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private Remote remote;
     private Vault vault;
     private String host, token, input = "", message = "";
-    private Page page;
+    private Page page, resume = Page.MAIN;
     private Dial dial;
     private TextView status, volume, field;
     private boolean online, foreground, busy;
@@ -91,6 +91,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         disconnect();
         if (token != null) show(Page.WAIT);
         else if (page == Page.PIN) show(Page.PIN);
+        resume = Page.MAIN; // leaving the app always ends the touchpad
         super.onPause();
     }
 
@@ -144,12 +145,18 @@ public final class MainActivity extends Activity implements SensorEventListener 
         nextCheck = SystemClock.elapsedRealtime()+6000;
         r.send(host, token, null, (code, data) -> ui.post(() -> {
             if (remote != r || token == null) return;
-            if (code != 200) { failed(code); return; }
+            if (code != 200) {
+                // A short Wi-Fi stall: the touchpad has its own retries, do not leave it here.
+                if (code != 0 || page != Page.PAD && page != Page.AIR) failed(code);
+                return;
+            }
             online = true;
             nextCheck = SystemClock.elapsedRealtime()+6000;
             // A volume press made meanwhile knows better than this older answer.
             if (before == commands) updateVolume(data);
-            if (page == Page.WAIT || page == Page.OFFLINE) show(Page.MAIN);
+            if (page == Page.WAIT || page == Page.OFFLINE) {
+                if (resume == Page.PAD) openPointer(Page.PAD); else show(Page.MAIN);
+            }
         }));
     }
 
@@ -223,6 +230,10 @@ public final class MainActivity extends Activity implements SensorEventListener 
 
     private void show(Page next) {
         stopInput();
+        // After a lost connection go back to the touchpad: a finger that is still moving
+        // there must not land on the buttons of the main screen.
+        if (next != Page.WAIT && next != Page.OFFLINE) resume = Page.MAIN;
+        else if (page == Page.PAD) resume = Page.PAD;
         page = next;
         dial.removeAllViews();
         status = volume = field = null;
@@ -479,7 +490,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
     // Stay in the mode the user chose and reconnect a few times. Old input is never replayed.
     private void pointerLost() {
         if (pointerReady && SystemClock.elapsedRealtime()-pointerReadyAt > 5000) pointerFailures = 0;
-        if (++pointerFailures > 3) { offline("Курсор недоступний"); return; }
+        if (++pointerFailures > 6) { offline("Курсор недоступний"); return; }
         stopInput();
         status.setText("З’єднуюсь знову…");
         status.setTextColor(RED);
@@ -534,7 +545,11 @@ public final class MainActivity extends Activity implements SensorEventListener 
             e.isFromSource(InputDevice.SOURCE_ROTARY_ENCODER)) {
             dropTap();
             padUsed();
-            if (pad != null) pad.rotary(e.getAxisValue(MotionEvent.AXIS_SCROLL), e.getEventTime());
+            InputDevice device = e.getDevice();
+            InputDevice.MotionRange range = device == null ? null
+                : device.getMotionRange(MotionEvent.AXIS_SCROLL, InputDevice.SOURCE_ROTARY_ENCODER);
+            if (pad != null) pad.rotary(e.getAxisValue(MotionEvent.AXIS_SCROLL),
+                Pad.notch(range == null ? 0 : range.getResolution()), e.getEventTime());
             return true;
         }
         return super.dispatchGenericMotionEvent(e);
@@ -568,8 +583,14 @@ public final class MainActivity extends Activity implements SensorEventListener 
 
     @Override public void onWindowFocusChanged(boolean focus) {
         super.onWindowFocusChanged(focus);
-        if (!focus && foreground && (page == Page.ACTIVE || page == Page.AIR || page == Page.PAD))
-            show(Page.MAIN);
+        if (focus || !foreground) return;
+        if (page == Page.ACTIVE) show(Page.HELP);
+        else if (page == Page.AIR) show(Page.MORE);
+        else if (page == Page.PAD) { // a notification on top: drop the gesture, keep the mode
+            if (pad != null) pad.cancel();
+            dropTap();
+            ui.removeCallbacks(twoFingers);
+        }
     }
 
     @Override public void onBackPressed() {
